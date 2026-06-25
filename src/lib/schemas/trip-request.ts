@@ -103,8 +103,8 @@ export function getTripRequestJsonSchema() {
       totalBudget: {
         type: "object" as const,
         properties: {
-          amount: { type: "number" as const },
-          currency: { type: "string" as const },
+          amount: { type: "number" as const, description: "The total numerical budget for the trip" },
+          currency: { type: "string" as const, description: "The 3-letter currency code, e.g. USD or INR" },
         },
         required: ["amount", "currency"],
       },

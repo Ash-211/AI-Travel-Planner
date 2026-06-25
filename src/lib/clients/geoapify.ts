@@ -17,10 +17,7 @@ async function geocodeCity(
 
   try {
     const url = new URL(GEOCODE_URL)
-    // Add country context for better disambiguation
-    const searchText = contextCity
-      ? `${cityName}, India` // If there's a context city, assume same country
-      : cityName
+    const searchText = cityName
     url.searchParams.set("text", searchText)
     url.searchParams.set("type", "city")
     url.searchParams.set("limit", "1")
