@@ -75,7 +75,7 @@ export function RichItineraryCards({ data }: RichItineraryCardsProps) {
                 </button>
               </>
             )}
-            <div ref={flightsRef} className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory scrollbar-hide" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+            <div ref={flightsRef} className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory scrollbar-hide scroll-smooth" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
               {scoredFlights.slice(0, flightsExpanded ? scoredFlights.length : 6).map((f, i) => (
                 <FlightCard key={i} flight={f} targetCurrency={targetCurrency} currencyRates={currencyRates} />
               ))}
@@ -107,7 +107,7 @@ export function RichItineraryCards({ data }: RichItineraryCardsProps) {
                 </button>
               </>
             )}
-            <div ref={hotelsRef} className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory scrollbar-hide" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+            <div ref={hotelsRef} className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory scrollbar-hide scroll-smooth" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
               {scoredHotels.slice(0, hotelsExpanded ? scoredHotels.length : 6).map((h, i) => (
                 <HotelCard key={i} hotel={h} targetCurrency={targetCurrency} currencyRates={currencyRates} />
               ))}

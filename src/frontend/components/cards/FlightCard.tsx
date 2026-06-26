@@ -34,6 +34,8 @@ export function FlightCard({ flight, targetCurrency = 'USD', currencyRates = {} 
   };
 
   const displayPrice = getConvertedPrice();
+  const departureDate = flight.departureAt.split('T')[0];
+  const fallbackLink = `https://www.kayak.com/flights/${flight.origin.iata}-${flight.destination.iata}/${departureDate}?sort=price_a`;
 
   return (
     <div className="bg-[#1a1a1a] border border-white/10 rounded-xl p-4 flex flex-col gap-3 hover:border-white/20 transition-colors min-w-[280px] max-w-[320px] shrink-0 snap-start">
@@ -95,20 +97,14 @@ export function FlightCard({ flight, targetCurrency = 'USD', currencyRates = {} 
         <span className="text-lg font-bold text-white">
           {displayPrice.currency} {displayPrice.amount.toLocaleString()}
         </span>
-        {flight.deepLink ? (
-          <a 
-            href={flight.deepLink}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-white text-black text-xs font-semibold py-1.5 px-4 rounded-full flex items-center gap-1 hover:bg-white/90 transition-colors"
-          >
-            Continue <ArrowRight size={14} />
-          </a>
-        ) : (
-          <button disabled className="bg-white/10 text-white/40 text-xs font-semibold py-1.5 px-4 rounded-full cursor-not-allowed">
-            Select
-          </button>
-        )}
+        <a 
+          href={flight.deepLink || fallbackLink}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="bg-white text-black text-xs font-semibold py-1.5 px-4 rounded-full flex items-center gap-1 hover:bg-white/90 transition-colors"
+        >
+          {flight.deepLink ? 'Continue' : 'Search on Kayak'} <ArrowRight size={14} />
+        </a>
       </div>
     </div>
   );

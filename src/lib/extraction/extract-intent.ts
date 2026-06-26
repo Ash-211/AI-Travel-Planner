@@ -149,12 +149,7 @@ async function tryOpenRouter(apiKey: string, prompt: string): Promise<TripReques
             { role: "user", content: `Parse this trip request into JSON:\n\n${prompt}` },
           ],
           response_format: {
-            type: "json_schema",
-            json_schema: {
-              name: "trip_request",
-              strict: false,
-              schema: getTripRequestJsonSchema(),
-            },
+            type: "json_object"
           },
           temperature: 0.1,
           max_tokens: 1024,
@@ -198,11 +193,32 @@ async function tryOpenRouter(apiKey: string, prompt: string): Promise<TripReques
 
 // ─── Shared Helpers ───────────────────────────────────────────
 function parseAndValidate(content: string, source: string): TripRequest {
-  let raw: unknown
+  let raw: unknown;
+  let cleaned = content.trim();
   try {
-    raw = JSON.parse(content)
-  } catch {
-    throw new Error(`[${source}] Failed to parse JSON: ${content.substring(0, 300)}`)
+    raw = JSON.parse(cleaned)
+  } catch (err) {
+    try {
+      if (cleaned.endsWith(",")) cleaned = cleaned.slice(0, -1)
+      if (cleaned.endsWith(".")) cleaned = cleaned.slice(0, -1)
+      
+      const unescapedQuotes = (cleaned.match(/[^\\]"/g) || []).length
+      const totalQuotes = unescapedQuotes + (cleaned.startsWith('"') ? 1 : 0)
+      if (totalQuotes % 2 !== 0) cleaned += '"'
+      
+      const numOpens = (cleaned.match(/\{/g) || []).length
+      const numCloses = (cleaned.match(/\}/g) || []).length
+      if (numOpens > numCloses) cleaned += "}".repeat(numOpens - numCloses)
+      
+      const arrayOpens = (cleaned.match(/\[/g) || []).length
+      const arrayCloses = (cleaned.match(/\]/g) || []).length
+      if (arrayOpens > arrayCloses) cleaned += "]".repeat(arrayOpens - arrayCloses)
+
+      raw = JSON.parse(cleaned)
+      console.log(`[extraction] Auto-repaired truncated JSON from ${source}`)
+    } catch {
+      throw new Error(`[${source}] Failed to parse JSON: ${content.substring(0, 300)}`)
+    }
   }
 
   const result = TripRequestSchema.safeParse(raw)
