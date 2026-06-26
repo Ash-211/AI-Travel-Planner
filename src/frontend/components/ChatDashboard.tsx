@@ -2,28 +2,24 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { Send, Map as MapIcon, PersonStanding, Hotel, Utensils, Navigation, PlaneTakeoff, Search, Bell, ArrowLeft, Bot, User as UserIcon, Wallet, Plus, Minus } from 'lucide-react';
 import { UserButton } from '@clerk/nextjs';
+import { RichItineraryCards } from './RichItineraryCards';
+import { useMapStore } from '@/frontend/hooks/useMapStore';
+
+const MapPanel = dynamic(() => import('./MapPanel'), { ssr: false, loading: () => <div className="w-full h-full bg-[#121212] animate-pulse rounded-2xl"></div> });
 
 export function ChatDashboard() {
-  const [messages, setMessages] = useState([
+  const [messages, setMessages] = useState<any[]>([
     {
       id: 1,
       role: 'assistant',
       content: 'Hi there! I can help you plan your itinerary. Where would you like to explore today?',
-    },
-    {
-      id: 2,
-      role: 'user',
-      content: 'I want to go to Tokyo for 7 days!',
-    },
-    {
-      id: 3,
-      role: 'assistant',
-      content: 'Tokyo is an amazing choice. I\'ve marked a few key areas on the map. Let\'s start with finding a place to stay. Do you prefer something central like Shinjuku, or more traditional like Asakusa?',
     }
   ]);
   const [inputValue, setInputValue] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
   const [currency, setCurrency] = useState('USD');
   const [currencySymbol, setCurrencySymbol] = useState('$');
   const [isSeparateBudget, setIsSeparateBudget] = useState(false);
@@ -31,15 +27,67 @@ export function ChatDashboard() {
   const [hotelBudget, setHotelBudget] = useState(2500);
   const [travelBudget, setTravelBudget] = useState(2500);
   const [isBudgetExpanded, setIsBudgetExpanded] = useState(false);
+  const setMapData = useMapStore(state => state.setMapData);
 
   const getIncrement = () => currency === 'INR' ? 10000 : 1000;
 
-  const handleSend = (e: React.FormEvent) => {
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inputValue.trim()) return;
+    if (!inputValue.trim() || isLoading) return;
 
-    setMessages([...messages, { id: Date.now(), role: 'user', content: inputValue }]);
+    const userText = inputValue;
+    const newMessages = [...messages, { id: Date.now(), role: 'user', content: userText }];
+    setMessages(newMessages);
     setInputValue('');
+    setIsLoading(true);
+
+    try {
+      // Append budget to the prompt so the LLM extracts it correctly
+      const budgetPrompt = isSeparateBudget 
+        ? ` My budget is ${currencySymbol}${hotelBudget} ${currency} for hotels and ${currencySymbol}${travelBudget} ${currency} for flights.`
+        : ` My total budget is ${currencySymbol}${overallBudget} ${currency}.`;
+      
+      const fullPrompt = userText + budgetPrompt;
+
+      const res = await fetch('/api/pipeline', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: fullPrompt }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || data.error) {
+        throw new Error(data.error || 'Failed to process request');
+      }
+
+      // Update the map store with new hotels and venues
+      setMapData(data.hotels || [], data.venues || []);
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: Date.now(),
+          role: 'assistant',
+          content: renderItineraryResponse(data),
+        },
+      ]);
+    } catch (error: any) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: Date.now(),
+          role: 'assistant',
+          content: `Oops! An error occurred: ${error.message}. Please try again.`,
+        },
+      ]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const renderItineraryResponse = (data: any) => {
+    return <RichItineraryCards data={data} />;
   };
 
   return (
@@ -238,16 +286,29 @@ export function ChatDashboard() {
                   {msg.role === 'user' ? <UserIcon size={16} /> : <Bot size={16} />}
                 </div>
                 <div 
-                  className={`max-w-[75%] rounded-2xl p-4 shadow-sm ${
+                  className={`max-w-[85%] rounded-2xl p-4 shadow-sm ${
                     msg.role === 'user' 
                       ? 'bg-white/10 text-white rounded-tr-sm' 
                       : 'bg-transparent text-white/90 border border-white/5 rounded-tl-sm'
                   }`}
                 >
-                  <p className="text-sm leading-relaxed">{msg.content}</p>
+                  <div className="text-sm leading-relaxed">{msg.content}</div>
                 </div>
               </div>
             ))}
+            
+            {isLoading && (
+              <div className="flex items-start gap-4">
+                <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 bg-secondary-container/20 text-secondary-container">
+                  <Bot size={16} />
+                </div>
+                <div className="max-w-[75%] rounded-2xl p-4 shadow-sm bg-transparent text-white/90 border border-white/5 rounded-tl-sm flex items-center gap-1.5 h-[52px]">
+                  <div className="w-1.5 h-1.5 bg-secondary-container rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                  <div className="w-1.5 h-1.5 bg-secondary-container rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                  <div className="w-1.5 h-1.5 bg-secondary-container rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="p-4 bg-[#1a1a1a] border-t border-white/10 z-10">
@@ -271,54 +332,8 @@ export function ChatDashboard() {
         </section>
 
         {/* Right Pane: Interactive Map */}
-        <section className="hidden md:block w-[55%] lg:w-[60%] h-[calc(100vh-100px)] relative bg-[#121212] rounded-2xl border border-white/10 overflow-hidden mt-4">
-          <div 
-            className="absolute inset-0 w-full h-full bg-cover bg-center grayscale opacity-60 mix-blend-screen"
-            style={{ backgroundImage: "url('https://images.unsplash.com/photo-1524661135-423995f22d0b?auto=format&fit=crop&q=80&w=2600&dark')" }}
-          >
-            <div className="absolute inset-0 bg-[#121212]/60"></div>
-          </div>
-          
-          {/* Map Overlay Controls */}
-          <div className="absolute top-6 right-6 flex flex-col gap-2 z-20">
-            <button className="w-10 h-10 bg-white/10 backdrop-blur-md rounded-lg shadow-sm flex items-center justify-center text-white hover:bg-white/20 border border-white/10 transition-colors">
-              <span className="text-xl leading-none">+</span>
-            </button>
-            <button className="w-10 h-10 bg-white/10 backdrop-blur-md rounded-lg shadow-sm flex items-center justify-center text-white hover:bg-white/20 border border-white/10 transition-colors">
-              <span className="text-xl leading-none">-</span>
-            </button>
-          </div>
-
-          {/* Map Pins */}
-          <div className="absolute left-[35%] top-[40%] -translate-x-1/2 -translate-y-1/2 flex flex-col items-center group cursor-pointer z-20">
-            <div className="bg-[#4a84e8] shadow-lg w-8 h-8 rounded-full flex items-center gap-1 justify-center relative hover:scale-110 transition-transform cursor-pointer">
-              <Hotel className="text-white w-4 h-4" />
-              <div className="absolute top-full mt-1 left-1/2 -translate-x-1/2 bg-[#2a2a2a] text-white text-[10px] font-semibold py-1 px-2 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-lg">Aman Tokyo</div>
-              <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-l-transparent border-r-4 border-r-transparent border-t-4 border-t-[#4a84e8]"></div>
-            </div>
-          </div>
-
-          <div className="absolute left-[65%] top-[55%] -translate-x-1/2 -translate-y-1/2 flex flex-col items-center group cursor-pointer z-20">
-            <div className="bg-[#e87a4a] shadow-sm w-8 h-8 rounded-full flex items-center gap-1 justify-center relative hover:scale-110 transition-transform cursor-pointer">
-              <Utensils className="text-white w-4 h-4" />
-              <div className="absolute top-full mt-1 left-1/2 -translate-x-1/2 bg-[#2a2a2a] text-white text-[10px] font-semibold py-1 px-2 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-lg">Kyubey Ginza</div>
-              <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-l-transparent border-r-4 border-r-transparent border-t-4 border-t-[#e87a4a]"></div>
-            </div>
-          </div>
-
-          <div className="absolute left-[50%] top-[30%] -translate-x-1/2 -translate-y-1/2 flex flex-col items-center group cursor-pointer z-20">
-            <div className="bg-[#4a84e8] shadow-sm w-8 h-8 rounded-full flex items-center gap-1 justify-center relative hover:scale-110 transition-transform cursor-pointer">
-              <Hotel className="text-white w-4 h-4" />
-              <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-l-transparent border-r-4 border-r-transparent border-t-4 border-t-[#4a84e8]"></div>
-            </div>
-          </div>
-
-          <div className="absolute left-[45%] top-[65%] -translate-x-1/2 -translate-y-1/2 flex flex-col items-center group cursor-pointer z-20">
-            <div className="bg-[#e87a4a] shadow-sm w-8 h-8 rounded-full flex items-center gap-1 justify-center relative hover:scale-110 transition-transform cursor-pointer">
-              <Utensils className="text-white w-4 h-4" />
-              <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-l-transparent border-r-4 border-r-transparent border-t-4 border-t-[#e87a4a]"></div>
-            </div>
-          </div>
+        <section className="hidden md:block w-[55%] lg:w-[60%] h-[calc(100vh-100px)] relative bg-[#121212] rounded-2xl mt-4">
+          <MapPanel />
         </section>
       </main>
 
