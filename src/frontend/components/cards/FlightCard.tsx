@@ -38,7 +38,8 @@ export function FlightCard({ flight, targetCurrency = 'USD', currencyRates = {} 
   const fallbackLink = `https://www.kayak.com/flights/${flight.origin.iata}-${flight.destination.iata}/${departureDate}?sort=price_a`;
 
   return (
-    <div className="bg-[#1a1a1a] border border-white/10 rounded-xl p-4 flex flex-col gap-3 hover:border-white/20 transition-colors min-w-[280px] max-w-[320px] shrink-0 snap-start">
+    <div className="bg-[#1a1a1a] border border-white/10 rounded-xl p-4 flex flex-col gap-3 hover:border-white/20 transition-colors min-w-[300px] max-w-[340px] shrink-0 snap-start">
+      {/* Header: Tags */}
       <div className="flex flex-wrap gap-2">
         {flight.isReturn ? (
           <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-secondary-container/20 text-secondary-container border border-secondary-container/30">
