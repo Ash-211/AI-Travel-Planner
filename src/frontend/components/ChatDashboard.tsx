@@ -318,7 +318,7 @@ export function ChatDashboard() {
           
           <nav className="hidden md:flex items-center gap-6 justify-center">
             <Link href="/" className="text-sm font-semibold tracking-wider text-white/50 hover:text-secondary-container transition-colors duration-200">Explore</Link>
-            <Link href="/chat" className="text-sm font-semibold tracking-wider text-secondary-container border-b-2 border-secondary-container pb-1 transition-colors duration-200">Itinerary</Link>
+            <Link href="/dashboard" className="text-sm font-semibold tracking-wider text-secondary-container border-b-2 border-secondary-container pb-1 transition-colors duration-200">Itinerary</Link>
             <Link href="/dashboard" className="text-sm font-semibold tracking-wider text-white/50 hover:text-secondary-container transition-colors duration-200">My Trips</Link>
           </nav>
 
@@ -565,7 +565,7 @@ export function ChatDashboard() {
           <PlaneTakeoff size={24} />
           <span className="font-semibold text-[10px] mt-1">Explore</span>
         </Link>
-        <Link href="/chat" className="flex flex-col items-center justify-center text-secondary-container scale-90 transition-all p-2">
+        <Link href="/dashboard" className="flex flex-col items-center justify-center text-secondary-container scale-90 transition-all p-2">
           <MapIcon size={24} className="fill-secondary-container opacity-20" />
           <span className="font-semibold text-[10px] mt-1">Itinerary</span>
         </Link>
