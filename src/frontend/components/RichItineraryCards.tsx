@@ -26,27 +26,34 @@ export function RichItineraryCards({ data }: RichItineraryCardsProps) {
 
   return (
     <div className="flex flex-col gap-6 text-sm w-full max-w-2xl">
-      <p className="font-semibold text-base mb-2 text-white">Here are my smart recommendations for {data.request.destination.city}:</p>
+      <p className="font-semibold text-base mb-2 text-white">Here are my smart recommendations for {data.request?.destination?.city || data.destination || 'your destination'}:</p>
       
       {/* Budget Summary */}
-      <div className="bg-white/5 p-4 rounded-xl border border-white/10 shadow-lg">
-        <h4 className="font-semibold text-secondary-container flex items-center gap-2 mb-3 text-base"><Wallet size={18}/> Budget Summary</h4>
-        <div className="flex flex-col gap-2">
-          <div className="flex justify-between items-center border-b border-white/5 pb-2">
-            <span className="text-white/60">Total Estimated Cost</span>
-            <strong className="text-white text-lg">{budget.totalBudget.currency} {Math.round((budget.flightsCheapest?.amount || 0) + (budget.hotelsCheapestTotal?.amount || 0)).toLocaleString()}</strong>
+      {budget && budget.totalBudget ? (
+        <div className="bg-white/5 p-4 rounded-xl border border-white/10 shadow-lg">
+          <h4 className="font-semibold text-secondary-container flex items-center gap-2 mb-3 text-base"><Wallet size={18}/> Budget Summary</h4>
+          <div className="flex flex-col gap-2">
+            <div className="flex justify-between items-center border-b border-white/5 pb-2">
+              <span className="text-white/60">Total Estimated Cost</span>
+              <strong className="text-white text-lg">{budget.totalBudget.currency} {Math.round((budget.flightsCheapest?.amount || 0) + (budget.hotelsCheapestTotal?.amount || 0)).toLocaleString()}</strong>
+            </div>
+            <div className="flex justify-between items-center pt-1">
+              <span className="text-white/60">Remaining Budget</span>
+              <strong className="text-[#4ade80] text-lg">{budget.remaining?.currency} {Math.round(budget.remaining?.amount || 0).toLocaleString()}</strong>
+            </div>
           </div>
-          <div className="flex justify-between items-center pt-1">
-            <span className="text-white/60">Remaining Budget</span>
-            <strong className="text-[#4ade80] text-lg">{budget.remaining?.currency} {Math.round(budget.remaining?.amount || 0).toLocaleString()}</strong>
-          </div>
+          {budget.warnings && budget.warnings.length > 0 && (
+            <div className="mt-3 p-3 bg-[#93000a]/20 border border-[#93000a]/50 rounded-lg text-[#ffdad6] text-xs flex flex-col gap-1">
+              {budget.warnings.map((w: string, i: number) => <p key={i}>⚠️ {w}</p>)}
+            </div>
+          )}
         </div>
-        {budget.warnings && budget.warnings.length > 0 && (
-          <div className="mt-3 p-3 bg-[#93000a]/20 border border-[#93000a]/50 rounded-lg text-[#ffdad6] text-xs flex flex-col gap-1">
-            {budget.warnings.map((w: string, i: number) => <p key={i}>⚠️ {w}</p>)}
-          </div>
-        )}
-      </div>
+      ) : (
+        <div className="bg-white/5 p-4 rounded-xl border border-white/10 shadow-lg">
+          <h4 className="font-semibold text-secondary-container flex items-center gap-2 mb-3 text-base"><Wallet size={18}/> Budget Summary</h4>
+          <p className="text-white/60">Total Budget: {data.totalBudget ? `${data.totalBudget.currency || ''} ${Math.round(data.totalBudget.amount || 0).toLocaleString()}` : 'N/A'}</p>
+        </div>
+      )}
 
       {/* Flights Section */}
       {scoredFlights.length > 0 && (

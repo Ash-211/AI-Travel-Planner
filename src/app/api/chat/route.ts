@@ -52,12 +52,9 @@ export async function POST(request: Request) {
     // Inject userMessage into itinerary so it persists across all DB updates
     Object.assign(itinerary, { userMessage });
 
-    // Update the DB record with the pipeline success and full itinerary
+    // Update the DB record with the full pipeline success data
     await updateSearchResult(searchId, {
       ...itinerary,
-      flightCount: itinerary.flights.length,
-      hotelCount: itinerary.hotels.length,
-      venueCount: itinerary.venues.length,
       destination: itinerary.request.destination.city,
       startDate: itinerary.request.departureDate,
     })
