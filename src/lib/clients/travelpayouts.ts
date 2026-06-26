@@ -98,6 +98,10 @@ export async function searchFlightsTravelpayouts(
       `[travelpayouts] Found ${data.data.length} flight offers`
     )
 
+    const passengersCount = req.roomConfig 
+      ? (req.roomConfig.adults + req.roomConfig.children)
+      : (req.groupSize || 1);
+
     return data.data.slice(0, 20).map(
       (ticket: Record<string, unknown>): NormalizedFlight => {
         const airlineCode = (ticket.airline as string) || "??"
@@ -135,7 +139,7 @@ export async function searchFlightsTravelpayouts(
           stops: transfers,
           cabinClass: "economy",
           price: {
-            amount: (ticket.price as number) || 0,
+            amount: ((ticket.price as number) || 0) * passengersCount,
             currency: req.totalBudget.currency,
           },
           deepLink,
