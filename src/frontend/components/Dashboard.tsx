@@ -1,56 +1,71 @@
 "use client";
 
 import Link from 'next/link';
-import { Calendar, CircleDollarSign, Plus, Tag as TagIcon, PlaneTakeoff } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Calendar, CircleDollarSign, Plus, Tag as TagIcon, PlaneTakeoff, Loader2, Trash2 } from 'lucide-react';
 import { UserButton } from '@clerk/nextjs';
 
 export function Dashboard() {
-  const trips = [
-    {
-      id: 1,
-      name: 'GOA',
-      subtitle: 'Elegant Script',
-      image: "https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?w=800&q=80",
-      date: 'Oct 10-18, 2024',
-      budget: '$1,500',
-      tags: ['Palm-fringues', 'Boat', 'tags'],
-      rotation: '-rotate-2',
-      zIndex: 'z-10'
-    },
-    {
-      id: 2,
-      name: 'TOKYO',
-      subtitle: 'Elegant Font',
-      image: "https://images.unsplash.com/photo-1542051841857-5f90071e7989?w=800&q=80",
-      date: 'Apr 2-10, 2025',
-      budget: '$3,200',
-      tags: ['Cherry Blossoms', 'Traditional', 'tags'],
-      rotation: 'rotate-2',
-      zIndex: 'z-20'
-    },
-    {
-      id: 3,
-      name: 'PARIS',
-      subtitle: 'Elegant Script',
-      image: "https://images.unsplash.com/photo-1499856871958-5b9627545d1a?w=800&q=80",
-      date: 'June 15-22, 2025',
-      budget: '$2,800',
-      tags: ['Cafe script', 'Paris', 'tags'],
-      rotation: '-rotate-1',
-      zIndex: 'z-10'
-    },
-    {
-      id: 4,
-      name: 'BALI',
-      subtitle: 'Elegant Font',
-      image: "https://images.unsplash.com/photo-1537996194471-e657df975ab4?w=800&q=80",
-      date: 'Sep 5-13, 2025',
-      budget: '$1,900',
-      tags: ['Rice terraces', 'Bali', 'tags'],
-      rotation: 'rotate-3',
-      zIndex: 'z-30'
+  const [dbSearches, setDbSearches] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch('/api/searches')
+      .then(res => res.json())
+      .then(data => {
+        if (data.searches) {
+          setDbSearches(data.searches);
+        }
+        setLoading(false);
+      })
+      .catch(err => {
+        console.error("Failed to load searches:", err);
+        setLoading(false);
+      });
+  }, []);
+
+  const handleDelete = async (e: React.MouseEvent, id: string) => {
+    e.preventDefault();
+    if (!confirm("Are you sure you want to delete this trip?")) return;
+    
+    try {
+      const res = await fetch(`/api/searches/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        setDbSearches(prev => prev.filter(s => s.id !== id));
+      }
+    } catch (error) {
+      console.error("Failed to delete trip:", error);
     }
-  ];
+  };
+
+  const ghibliImage = "https://images.unsplash.com/photo-1499856871958-5b9627545d1a?w=800&q=80"; // Using the nice Paris image as placeholder
+  
+  const mapSearchToCard = (search: any, index: number) => {
+    const summary = search.resultSummary || {};
+    const dest = summary.destination || 'UNKNOWN';
+    const date = summary.startDate || new Date(search.createdAt).toLocaleDateString();
+    const budgetStr = summary.totalBudget 
+      ? `${summary.totalBudget.currency} ${Math.round(summary.totalBudget.amount).toLocaleString()}`
+      : 'N/A';
+    
+    // Assign a rotation based on index
+    const rotations = ['-rotate-2', 'rotate-2', '-rotate-1', 'rotate-3'];
+    const zIndexes = ['z-10', 'z-20', 'z-30', 'z-40'];
+    
+    return {
+      id: search.id,
+      name: dest,
+      subtitle: 'Planned Trip',
+      image: ghibliImage,
+      date,
+      budget: budgetStr,
+      tags: [`${summary.flightCount || 0} Flights`, `${summary.hotelCount || 0} Hotels`],
+      rotation: rotations[index % rotations.length],
+      zIndex: zIndexes[index % zIndexes.length]
+    };
+  };
+
+  const trips = dbSearches.map(mapSearchToCard);
 
   return (
     <div className="min-h-screen bg-[#121212] flex flex-col font-sans overflow-hidden">
@@ -88,7 +103,17 @@ export function Dashboard() {
               <div key={trip.id} className={`relative flex flex-col items-center ${trip.rotation} ${trip.zIndex} hover:z-50 transition-all duration-300 hover:scale-105 group`}>
                 
                 {/* Polaroid Card */}
-                <Link href="/chat" className="relative bg-[#fbefe3] p-4 pb-6 rounded shadow-2xl w-[360px] md:w-[420px] hover:shadow-[0_20px_40px_rgba(255,191,0,0.15)] transition-shadow">
+                <Link href={`/chat?id=${trip.id}`} className="relative bg-[#fbefe3] p-4 pb-6 rounded shadow-2xl w-[360px] md:w-[420px] hover:shadow-[0_20px_40px_rgba(255,191,0,0.15)] transition-shadow">
+                  
+                  {/* Delete Button */}
+                  <button 
+                    onClick={(e) => handleDelete(e, trip.id)}
+                    className="absolute top-6 right-6 z-20 bg-black/50 hover:bg-red-500/80 backdrop-blur text-white p-2 rounded-full opacity-0 group-hover:opacity-100 transition-all shadow-lg"
+                    title="Delete Trip"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+
                   <div className="w-full aspect-[4/3] rounded overflow-hidden mb-4 border border-[#e0cfbb] relative group-hover:shadow-inner transition-all">
                     <img src={trip.image} alt={trip.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
                   </div>
@@ -103,6 +128,7 @@ export function Dashboard() {
                       <div className="flex items-center gap-1.5 bg-[#f0e1cf] px-2 py-1 rounded">
                         <CircleDollarSign size={14} className="text-[#6d5b4a]" />
                         <span className="text-[11px] font-semibold tracking-wide text-[#6d5b4a]">{trip.budget}</span>
+                      </div>
                       </div>
                     </div>
                   </div>

@@ -20,7 +20,7 @@ import { saveSearch, updateSearchResult } from "@/lib/db/queries"
 export async function POST(request: Request) {
   try {
     const body = await request.json()
-    const { prompt } = body
+    const { prompt, userMessage } = body
 
     if (!prompt || typeof prompt !== "string") {
       return new Response(
@@ -49,10 +49,12 @@ export async function POST(request: Request) {
       rawData.errors
     )
 
-    // Update the DB record with the pipeline success
+    // Inject userMessage into itinerary so it persists across all DB updates
+    Object.assign(itinerary, { userMessage });
+
+    // Update the DB record with the pipeline success and full itinerary
     await updateSearchResult(searchId, {
-      totalBudget: itinerary.budget.totalBudget,
-      remaining: itinerary.budget.remaining,
+      ...itinerary,
       flightCount: itinerary.flights.length,
       hotelCount: itinerary.hotels.length,
       venueCount: itinerary.venues.length,
@@ -69,6 +71,7 @@ export async function POST(request: Request) {
     const encoder = new TextEncoder()
     const stream = new ReadableStream({
       async start(controller) {
+        let fullText = "";
         try {
           // Try streaming with Gemini
           const geminiKey = process.env.GEMINI_API_KEY
@@ -97,21 +100,31 @@ End with a short encouraging line like "Scroll through the options below!"`,
             for await (const chunk of response) {
               const text = chunk.text
               if (text) {
+                fullText += text;
                 controller.enqueue(encoder.encode(text))
               }
             }
           } else {
             // Fallback: no Gemini key, just send a static message
-            controller.enqueue(
-              encoder.encode(
-                `# TITLE: ${itinerary.request.destination.city} Adventure\n\nGreat news! I found ${itinerary.flights.length} flights, ${itinerary.hotels.length} hotels, and ${itinerary.venues.length} places to visit for your trip to ${itinerary.request.destination.city}. Check out the options below! 🎉`
-              )
-            )
+            const staticFallbackText = `# TITLE: ${itinerary.request.destination.city} Adventure\n\nGreat news! I found ${itinerary.flights.length} flights, ${itinerary.hotels.length} hotels, and ${itinerary.venues.length} places to visit for your trip to ${itinerary.request.destination.city}. Check out the options below! 🎉`;
+            fullText = staticFallbackText;
+            controller.enqueue(encoder.encode(staticFallbackText));
           }
 
           // Step 4: Send structured data as a final delimited JSON chunk
           const dataChunk = `\n\n__DATA__${JSON.stringify(itinerary)}__DATA__`
           controller.enqueue(encoder.encode(dataChunk))
+
+          // Save the generated text to the database
+          updateSearchResult(searchId, {
+            ...itinerary,
+            chatResponse: fullText,
+            flightCount: itinerary.flights.length,
+            hotelCount: itinerary.hotels.length,
+            venueCount: itinerary.venues.length,
+            destination: itinerary.request.destination.city,
+            startDate: itinerary.request.departureDate,
+          }).catch(console.error);
 
           controller.close()
         } catch (streamError) {
@@ -138,6 +151,7 @@ End with a short encouraging line like "Scroll through the options below!"`,
               const fallbackData = await fallbackResponse.json()
               const fallbackText = fallbackData.choices?.[0]?.message?.content
               if (fallbackText) {
+                fullText = fallbackText;
                 controller.enqueue(encoder.encode(fallbackText))
               } else {
                 throw new Error("Empty openrouter fallback")
@@ -147,14 +161,24 @@ End with a short encouraging line like "Scroll through the options below!"`,
             }
           } catch (fallbackError) {
             console.error("[chat] Fallback failed:", fallbackError)
-            controller.enqueue(
-              encoder.encode(
-                `# TITLE: ${itinerary.request.destination.city} Adventure\n\nSorry, I encountered an issue generating the full summary. But I still found your travel data — check below!`
-              )
-            )
+            const staticFallback = `# TITLE: ${itinerary.request.destination.city} Adventure\n\nSorry, I encountered an issue generating the full summary. But I still found your travel data — check below!`;
+            controller.enqueue(encoder.encode(staticFallback));
+            fullText = staticFallback;
           }
           const dataChunk = `\n\n__DATA__${JSON.stringify(itinerary)}__DATA__`
           controller.enqueue(encoder.encode(dataChunk))
+
+          // Save the fallback text to the database
+          updateSearchResult(searchId, {
+            ...itinerary,
+            chatResponse: fullText,
+            flightCount: itinerary.flights.length,
+            hotelCount: itinerary.hotels.length,
+            venueCount: itinerary.venues.length,
+            destination: itinerary.request.destination.city,
+            startDate: itinerary.request.departureDate,
+          }).catch(console.error);
+
           controller.close()
         }
       },

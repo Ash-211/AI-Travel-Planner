@@ -72,6 +72,35 @@ export async function getUserSearchHistory(userId: string, limit = 20) {
     .limit(limit)
 }
 
+/**
+ * Get a specific search by ID, ensuring it belongs to the user.
+ */
+export async function getSearchById(id: string, userId: string) {
+  const db = getDb()
+  const [result] = await db
+    .select()
+    .from(searches)
+    .where(eq(searches.id, id))
+  
+  if (result && result.userId === userId) {
+    return result
+  }
+  return null
+}
+
+/**
+ * Delete a specific search by ID.
+ */
+export async function deleteSearch(id: string, userId: string) {
+  const db = getDb()
+  // Ensure we only delete if it belongs to the user
+  const search = await getSearchById(id, userId)
+  if (!search) return false
+
+  await db.delete(searches).where(eq(searches.id, id))
+  return true
+}
+
 // ── TRIP QUERIES ────────────────────────────────────────────────────────────
 
 /**
