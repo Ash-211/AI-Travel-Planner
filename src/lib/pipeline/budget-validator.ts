@@ -128,14 +128,25 @@ export async function validateBudget(
       ? budgetAmount - flightsCheapestAmount - hotelsCheapestAmount
       : null
 
-  // Strip _convertedPrice from output
+  // Strip _convertedPrice from output and format to target currency
   const cleanFlights = filteredFlights.map(
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    ({ _convertedPrice, ...rest }) => rest
+    ({ _convertedPrice, ...rest }) => ({
+      ...rest,
+      price: { amount: Math.round(_convertedPrice), currency: budgetCurrency }
+    })
   )
   const cleanHotels = filteredHotels.map(
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    ({ _convertedPrice, ...rest }) => rest
+    ({ _convertedPrice, ...rest }) => {
+      // Convert pricePerNight proportionately
+      const ratio = rest.totalPrice.amount > 0 ? _convertedPrice / rest.totalPrice.amount : 1;
+      return {
+        ...rest,
+        totalPrice: { amount: Math.round(_convertedPrice), currency: budgetCurrency },
+        pricePerNight: { amount: Math.round(rest.pricePerNight.amount * ratio), currency: budgetCurrency }
+      }
+    }
   )
 
   return {

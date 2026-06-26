@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
+import { useSearchParams } from 'next/navigation';
 import { Send, Map as MapIcon, PersonStanding, Hotel, Utensils, Navigation, PlaneTakeoff, Search, Bell, ArrowLeft, Bot, User as UserIcon, Wallet, Plus, Minus } from 'lucide-react';
 import { UserButton } from '@clerk/nextjs';
 import { RichItineraryCards } from './RichItineraryCards';
@@ -36,6 +37,65 @@ export function ChatDashboard() {
   const [childrenCount, setChildrenCount] = useState(0);
   const setMapData = useMapStore(state => state.setMapData);
 
+  const searchParams = useSearchParams();
+  const searchId = searchParams.get('id');
+
+  React.useEffect(() => {
+    if (searchId) {
+      setIsLoading(true);
+      fetch(`/api/searches/${searchId}`)
+        .then(res => res.json())
+        .then(data => {
+          if (data.search && data.search.resultSummary) {
+            const { resultSummary, rawPrompt } = data.search;
+            
+            let savedTitle = resultSummary.destination || 'Saved Trip';
+            let savedContent = resultSummary.chatResponse || `# TITLE: ${savedTitle} Adventure\n\nHere is your saved trip data!`;
+            
+            const titleMatch = savedContent.match(/# TITLE:\s*(.+)/);
+            if (titleMatch) {
+              savedTitle = titleMatch[1].trim();
+              savedContent = savedContent.replace(/# TITLE:\s*(.+)\n*/, '').trimStart();
+            }
+
+            setTripTitle(savedTitle);
+            setShowSetupModal(false);
+
+            setMessages([
+              {
+                id: 1,
+                role: 'assistant',
+                content: 'Hi there! I can help you plan your itinerary. Where would you like to explore today?',
+              },
+              {
+                id: 2,
+                role: 'user',
+                content: resultSummary.userMessage || rawPrompt
+              },
+              {
+                id: 3,
+                role: 'assistant',
+                content: (
+                  <div className="flex flex-col gap-4">
+                    <p className="whitespace-pre-wrap leading-relaxed">{savedContent}</p>
+                    <RichItineraryCards data={resultSummary} />
+                  </div>
+                ),
+                data: resultSummary
+              }
+            ]);
+            
+            // Re-plot map points if available
+            if (resultSummary.hotels || resultSummary.venues) {
+              setMapData(resultSummary.hotels || [], resultSummary.venues || []);
+            }
+          }
+        })
+        .catch(err => console.error("Failed to load past search:", err))
+        .finally(() => setIsLoading(false));
+    }
+  }, [searchId, setMapData]);
+
   const getIncrement = () => currency === 'INR' ? 10000 : 1000;
 
   const handleSend = async (e: React.FormEvent) => {
@@ -65,7 +125,7 @@ export function ChatDashboard() {
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: fullPrompt }),
+        body: JSON.stringify({ prompt: fullPrompt, userMessage: userText }),
       });
 
       if (!res.ok) {

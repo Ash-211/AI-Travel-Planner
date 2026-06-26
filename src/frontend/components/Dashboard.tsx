@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Calendar, CircleDollarSign, Plus, Tag as TagIcon, PlaneTakeoff, Loader2 } from 'lucide-react';
+import { Calendar, CircleDollarSign, Plus, Tag as TagIcon, PlaneTakeoff, Loader2, Trash2 } from 'lucide-react';
 import { UserButton } from '@clerk/nextjs';
 
 export function Dashboard() {
@@ -23,6 +23,20 @@ export function Dashboard() {
         setLoading(false);
       });
   }, []);
+
+  const handleDelete = async (e: React.MouseEvent, id: string) => {
+    e.preventDefault();
+    if (!confirm("Are you sure you want to delete this trip?")) return;
+    
+    try {
+      const res = await fetch(`/api/searches/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        setDbSearches(prev => prev.filter(s => s.id !== id));
+      }
+    } catch (error) {
+      console.error("Failed to delete trip:", error);
+    }
+  };
 
   const ghibliImage = "https://images.unsplash.com/photo-1499856871958-5b9627545d1a?w=800&q=80"; // Using the nice Paris image as placeholder
   
@@ -100,7 +114,17 @@ export function Dashboard() {
                 <div key={trip.id} className={`relative flex flex-col items-center ${trip.rotation} ${trip.zIndex} hover:z-50 transition-all duration-300 hover:scale-105 group`}>
                   
                   {/* Polaroid Card */}
-                  <Link href="/chat" className="relative bg-[#fbefe3] p-4 pb-6 rounded shadow-2xl w-[360px] md:w-[420px] hover:shadow-[0_20px_40px_rgba(255,191,0,0.15)] transition-shadow">
+                  <Link href={`/chat?id=${trip.id}`} className="relative bg-[#fbefe3] p-4 pb-6 rounded shadow-2xl w-[360px] md:w-[420px] hover:shadow-[0_20px_40px_rgba(255,191,0,0.15)] transition-shadow">
+                    
+                    {/* Delete Button */}
+                    <button 
+                      onClick={(e) => handleDelete(e, trip.id)}
+                      className="absolute top-6 right-6 z-20 bg-black/50 hover:bg-red-500/80 backdrop-blur text-white p-2 rounded-full opacity-0 group-hover:opacity-100 transition-all shadow-lg"
+                      title="Delete Trip"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+
                     <div className="w-full aspect-[4/3] rounded overflow-hidden mb-4 border border-[#e0cfbb] relative group-hover:shadow-inner transition-all">
                       <img src={trip.image} alt={trip.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
                     </div>
