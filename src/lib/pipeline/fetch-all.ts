@@ -80,7 +80,25 @@ async function searchFlightsWithFallback(
 export async function fetchAll(req: TripRequest): Promise<FetchAllResult> {
   const [flightsResult, hotelsResult, placesResult, overpassResult, forexResult] =
     await Promise.allSettled([
-      searchFlightsWithFallback(req),
+      (async () => {
+        const outbound = await searchFlightsWithFallback(req);
+        const outboundTagged = outbound.map(f => ({ ...f, isReturn: false }));
+
+        if (req.returnDate) {
+          console.log(`[fetch-all] Fetching return flights for ${req.returnDate}`);
+          const returnReq = {
+            ...req,
+            origin: req.destination,
+            destination: req.origin,
+            departureDate: req.returnDate,
+            returnDate: undefined // prevent infinite recursion just in case
+          };
+          const returns = await searchFlightsWithFallback(returnReq);
+          const returnsTagged = returns.map(f => ({ ...f, isReturn: true }));
+          return [...outboundTagged, ...returnsTagged];
+        }
+        return outboundTagged;
+      })(),
       searchHotels(req),
       searchPlaces(req),
       searchOverpass(req),

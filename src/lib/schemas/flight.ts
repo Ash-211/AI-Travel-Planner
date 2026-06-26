@@ -25,6 +25,7 @@ export const NormalizedFlightSchema = z.object({
   cabinClass: z.string().default("economy"),
   price: PriceSchema,
   deepLink: z.string().url().nullable(),
+  isReturn: z.boolean().optional(),
 })
 
 export type NormalizedFlight = z.infer<typeof NormalizedFlightSchema>
