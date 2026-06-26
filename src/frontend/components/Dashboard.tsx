@@ -129,7 +129,6 @@ export function Dashboard() {
                         <CircleDollarSign size={14} className="text-[#6d5b4a]" />
                         <span className="text-[11px] font-semibold tracking-wide text-[#6d5b4a]">{trip.budget}</span>
                       </div>
-                      </div>
                     </div>
                   </div>
                   <p className="font-serif italic text-lg text-[#6d5b4a] mb-6">{trip.subtitle}</p>
