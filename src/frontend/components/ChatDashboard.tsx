@@ -27,6 +27,13 @@ export function ChatDashboard() {
   const [hotelBudget, setHotelBudget] = useState(2500);
   const [travelBudget, setTravelBudget] = useState(2500);
   const [isBudgetExpanded, setIsBudgetExpanded] = useState(false);
+  const [showSetupModal, setShowSetupModal] = useState(true);
+  const [tripTitle, setTripTitle] = useState('New Adventure');
+  const [originCity, setOriginCity] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [adults, setAdults] = useState(1);
+  const [childrenCount, setChildrenCount] = useState(0);
   const setMapData = useMapStore(state => state.setMapData);
 
   const getIncrement = () => currency === 'INR' ? 10000 : 1000;
@@ -41,40 +48,111 @@ export function ChatDashboard() {
     setInputValue('');
     setIsLoading(true);
 
+    let assistantMsgId = Date.now() + 1;
+
     try {
       // Append budget to the prompt so the LLM extracts it correctly
       const budgetPrompt = isSeparateBudget 
         ? ` My budget is ${currencySymbol}${hotelBudget} ${currency} for hotels and ${currencySymbol}${travelBudget} ${currency} for flights.`
         : ` My total budget is ${currencySymbol}${overallBudget} ${currency}.`;
       
-      const fullPrompt = userText + budgetPrompt;
+      const setupPrompt = originCity 
+        ? ` I am flying from ${originCity}. The trip is from ${startDate || 'today'} to ${endDate || 'next week'}. There are ${adults} adults and ${childrenCount} children.`
+        : ` The trip is from ${startDate || 'today'} to ${endDate || 'next week'}. There are ${adults} adults and ${childrenCount} children.`;
 
-      const res = await fetch('/api/pipeline', {
+      const fullPrompt = userText + setupPrompt + budgetPrompt;
+
+      const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prompt: fullPrompt }),
       });
 
-      const data = await res.json();
-
-      if (!res.ok || data.error) {
-        throw new Error(data.error || 'Failed to process request');
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.error || 'Failed to process request');
       }
 
-      // Update the map store with new hotels and venues
-      setMapData(data.hotels || [], data.venues || []);
+      // Stream the response
+      const reader = res.body?.getReader();
+      if (!reader) throw new Error('No response body');
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: Date.now(),
-          role: 'assistant',
-          content: renderItineraryResponse(data),
-        },
-      ]);
+      const decoder = new TextDecoder();
+      let fullText = '';
+      let hasStartedStreaming = false;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        if (!hasStartedStreaming) {
+          hasStartedStreaming = true;
+          setIsLoading(false); // remove the 3 dots
+          setMessages(prev => [
+            ...prev,
+            { id: assistantMsgId, role: 'assistant', content: '', streamingText: '' }
+          ]);
+        }
+
+        const chunk = decoder.decode(value, { stream: true });
+        fullText += chunk;
+
+        // Extract title if present
+        let displayFullText = fullText;
+        const titleMatch = fullText.match(/# TITLE:\s*(.+)/);
+        if (titleMatch) {
+          setTripTitle(titleMatch[1].trim());
+          displayFullText = fullText.replace(/# TITLE:\s*(.+)\n*/, '').trimStart();
+        }
+
+        // Check if we've received the data delimiter
+        const dataMatch = fullText.match(/__DATA__([\s\S]+)__DATA__/);
+        if (dataMatch) {
+          // Extract the text portion (before __DATA__)
+          const textPart = fullText.split('__DATA__')[0].trim();
+          const jsonPart = dataMatch[1];
+
+          try {
+            const data = JSON.parse(jsonPart);
+
+            // Update map store
+            setMapData(data.hotels || [], data.venues || []);
+
+            // Finalize the message with both text and rich cards
+            setMessages(prev =>
+              prev.map(m =>
+                m.id === assistantMsgId
+                  ? {
+                      ...m,
+                      content: (
+                        <div className="flex flex-col gap-4">
+                          <p className="whitespace-pre-wrap leading-relaxed">{displayFullText.split('__DATA__')[0].trim()}</p>
+                          <RichItineraryCards data={data} />
+                        </div>
+                      ),
+                      streamingText: undefined,
+                    }
+                  : m
+              )
+            );
+          } catch (parseError) {
+            console.error('[chat] Failed to parse data chunk:', parseError);
+          }
+          break;
+        } else {
+          // Still streaming text — update the placeholder
+          setMessages(prev =>
+            prev.map(m =>
+              m.id === assistantMsgId
+                ? { ...m, streamingText: displayFullText }
+                : m
+            )
+          );
+        }
+      }
     } catch (error: any) {
-      setMessages((prev) => [
-        ...prev,
+      setMessages(prev => [
+        ...prev.filter(m => m.id !== assistantMsgId),
         {
           id: Date.now(),
           role: 'assistant',
@@ -86,12 +164,148 @@ export function ChatDashboard() {
     }
   };
 
-  const renderItineraryResponse = (data: any) => {
-    return <RichItineraryCards data={data} />;
-  };
-
   return (
     <div className="bg-[#121212] text-white min-h-screen overflow-hidden flex flex-col font-sans antialiased">
+      {/* Trip Setup Modal */}
+      {showSetupModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-[#1a1a1a] border border-white/10 rounded-2xl p-6 w-full max-w-md shadow-2xl animate-fade-in flex flex-col gap-6">
+            <h2 className="text-xl font-bold text-white flex items-center gap-2">
+              <PlaneTakeoff className="text-secondary-container" /> New Trip Setup
+            </h2>
+            
+            <div className="space-y-4">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-sm font-semibold text-white/70">Origin City</label>
+                <input 
+                  type="text" 
+                  value={originCity}
+                  onChange={e => setOriginCity(e.target.value)}
+                  placeholder="e.g. New York, London, Delhi"
+                  className="w-full bg-[#242424] text-white placeholder:text-white/30 rounded-lg px-4 py-2.5 border border-white/10 focus:border-secondary-container focus:outline-none transition-colors"
+                />
+              </div>
+
+              <div className="flex gap-4">
+                <div className="flex flex-col gap-1.5 flex-1">
+                  <label className="text-sm font-semibold text-white/70">Start Date</label>
+                  <input 
+                    type="date" 
+                    value={startDate}
+                    min={new Date().toISOString().split('T')[0]}
+                    onChange={e => setStartDate(e.target.value)}
+                    className="w-full bg-[#242424] text-white rounded-lg px-4 py-2.5 border border-white/10 focus:border-secondary-container focus:outline-none transition-colors [color-scheme:dark]"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5 flex-1">
+                  <label className="text-sm font-semibold text-white/70">End Date</label>
+                  <input 
+                    type="date" 
+                    value={endDate}
+                    min={startDate || new Date().toISOString().split('T')[0]}
+                    onChange={e => setEndDate(e.target.value)}
+                    className="w-full bg-[#242424] text-white rounded-lg px-4 py-2.5 border border-white/10 focus:border-secondary-container focus:outline-none transition-colors [color-scheme:dark]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex gap-4">
+                <div className="flex flex-col gap-1.5 flex-1">
+                  <label className="text-sm font-semibold text-white/70">Adults</label>
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => setAdults(Math.max(1, adults - 1))} className="bg-white/5 hover:bg-white/10 text-white p-2 rounded transition-colors"><Minus size={16} /></button>
+                    <input type="number" value={adults} onChange={e => setAdults(Number(e.target.value))} className="w-full bg-[#242424] text-white rounded py-2 outline-none border border-transparent focus:border-white/20 text-center" min="1" />
+                    <button onClick={() => setAdults(adults + 1)} className="bg-white/5 hover:bg-white/10 text-white p-2 rounded transition-colors"><Plus size={16} /></button>
+                  </div>
+                </div>
+                <div className="flex flex-col gap-1.5 flex-1">
+                  <label className="text-sm font-semibold text-white/70">Children</label>
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => setChildrenCount(Math.max(0, childrenCount - 1))} className="bg-white/5 hover:bg-white/10 text-white p-2 rounded transition-colors"><Minus size={16} /></button>
+                    <input type="number" value={childrenCount} onChange={e => setChildrenCount(Number(e.target.value))} className="w-full bg-[#242424] text-white rounded py-2 outline-none border border-transparent focus:border-white/20 text-center" min="0" />
+                    <button onClick={() => setChildrenCount(childrenCount + 1)} className="bg-white/5 hover:bg-white/10 text-white p-2 rounded transition-colors"><Plus size={16} /></button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Bring the budget controls in here for simplicity */}
+              <div className="pt-2 border-t border-white/10 space-y-4">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-sm font-semibold text-white/70">Trip Budget</span>
+                  <select 
+                    className="bg-[#242424] text-white text-xs border border-white/10 rounded px-2 py-1 outline-none focus:border-white/30"
+                    value={currency}
+                    onChange={(e) => {
+                      setCurrency(e.target.value);
+                      if (e.target.value === 'USD') setCurrencySymbol('$');
+                      if (e.target.value === 'EUR') setCurrencySymbol('€');
+                      if (e.target.value === 'INR') setCurrencySymbol('₹');
+                    }}
+                  >
+                    <option value="USD">USD ($)</option>
+                    <option value="EUR">EUR (€)</option>
+                    <option value="INR">INR (₹)</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-2 mb-2">
+                  <input 
+                    type="checkbox" 
+                    id="modalSeparateBudget" 
+                    checked={isSeparateBudget} 
+                    onChange={(e) => setIsSeparateBudget(e.target.checked)}
+                    className="rounded border-white/20 bg-transparent text-secondary-container focus:ring-1 focus:ring-secondary-container/50 w-3.5 h-3.5" 
+                  />
+                  <label htmlFor="modalSeparateBudget" className="text-xs text-white/70 cursor-pointer hover:text-white transition-colors">
+                    Separate Hotel and Travel budget
+                  </label>
+                </div>
+
+                {!isSeparateBudget ? (
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => setOverallBudget(Math.max(0, overallBudget - getIncrement()))} className="bg-white/5 hover:bg-white/10 text-white p-2 rounded transition-colors"><Minus size={16} /></button>
+                    <div className="flex-1 relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-white/50">{currencySymbol}</span>
+                      <input type="number" value={overallBudget} onChange={(e) => setOverallBudget(Number(e.target.value))} className="w-full bg-[#242424] text-white rounded py-2 pl-8 pr-3 outline-none border border-transparent focus:border-white/20 text-center" />
+                    </div>
+                    <button onClick={() => setOverallBudget(overallBudget + getIncrement())} className="bg-white/5 hover:bg-white/10 text-white p-2 rounded transition-colors"><Plus size={16} /></button>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-white/50 w-12">Hotel</span>
+                      <button onClick={() => setHotelBudget(Math.max(0, hotelBudget - getIncrement()))} className="bg-white/5 hover:bg-white/10 text-white p-1.5 rounded transition-colors"><Minus size={14} /></button>
+                      <div className="flex-1 relative">
+                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-white/50 text-xs">{currencySymbol}</span>
+                        <input type="number" value={hotelBudget} onChange={(e) => setHotelBudget(Number(e.target.value))} className="w-full bg-[#242424] text-white text-sm rounded py-1.5 pl-6 pr-2 outline-none border border-transparent focus:border-white/20 text-center" />
+                      </div>
+                      <button onClick={() => setHotelBudget(hotelBudget + getIncrement())} className="bg-white/5 hover:bg-white/10 text-white p-1.5 rounded transition-colors"><Plus size={14} /></button>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-white/50 w-12">Flight</span>
+                      <button onClick={() => setTravelBudget(Math.max(0, travelBudget - getIncrement()))} className="bg-white/5 hover:bg-white/10 text-white p-1.5 rounded transition-colors"><Minus size={14} /></button>
+                      <div className="flex-1 relative">
+                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-white/50 text-xs">{currencySymbol}</span>
+                        <input type="number" value={travelBudget} onChange={(e) => setTravelBudget(Number(e.target.value))} className="w-full bg-[#242424] text-white text-sm rounded py-1.5 pl-6 pr-2 outline-none border border-transparent focus:border-white/20 text-center" />
+                      </div>
+                      <button onClick={() => setTravelBudget(travelBudget + getIncrement())} className="bg-white/5 hover:bg-white/10 text-white p-1.5 rounded transition-colors"><Plus size={14} /></button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <button 
+              onClick={() => setShowSetupModal(false)}
+              disabled={!originCity.trim()}
+              className="w-full bg-secondary-container hover:bg-secondary-container/90 text-black font-bold py-3 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Start Planning
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* TopAppBar (Web) */}
       <header className="hidden md:block fixed top-0 w-full z-50 bg-[#121212]/80 backdrop-blur-xl border-b border-white/10">
         <div className="flex items-center px-4 md:px-10 h-20 w-full">
@@ -140,8 +354,10 @@ export function ChatDashboard() {
                   <ArrowLeft size={20} />
                 </Link>
                 <div>
-                  <h1 className="text-xl md:text-2xl font-bold text-white mb-0.5">Tokyo Immersive</h1>
-                  <p className="text-white/50 text-xs">Date: Oct 12, 2026 to Oct 18, 2026</p>
+                  <h1 className="text-xl md:text-2xl font-bold text-white mb-0.5">{tripTitle}</h1>
+                  <p className="text-white/50 text-xs">
+                    {startDate && endDate ? `Date: ${new Date(startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} to ${new Date(endDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}` : 'Plan your next trip'}
+                  </p>
                 </div>
               </div>
               <button 
@@ -292,7 +508,13 @@ export function ChatDashboard() {
                       : 'bg-transparent text-white/90 border border-white/5 rounded-tl-sm'
                   }`}
                 >
-                  <div className="text-sm leading-relaxed">{msg.content}</div>
+                  <div className="text-sm leading-relaxed">
+                    {msg.streamingText !== undefined ? (
+                      <p className="whitespace-pre-wrap">{msg.streamingText}<span className="inline-block w-1.5 h-4 bg-secondary-container animate-pulse ml-0.5 align-middle" /></p>
+                    ) : (
+                      msg.content
+                    )}
+                  </div>
                 </div>
               </div>
             ))}

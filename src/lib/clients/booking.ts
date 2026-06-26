@@ -86,8 +86,8 @@ export async function searchHotels(
     url.searchParams.set("units", "metric")
     url.searchParams.set("locale", "en-us")
     url.searchParams.set("currency", req.totalBudget.currency || "INR")
-    url.searchParams.set("order_by", "price")
     url.searchParams.set("filter_by_currency", req.totalBudget.currency || "INR")
+    url.searchParams.set("order_by", "popularity")
     url.searchParams.set("page_number", "0")
     if (req.hotelStarPreference) {
       url.searchParams.set(

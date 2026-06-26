@@ -6,6 +6,7 @@ import {
   itineraryItems,
   savedFlights,
   savedHotels,
+  profiles,
 } from "./schema"
 
 // ── SEARCH QUERIES ──────────────────────────────────────────────────────────
@@ -20,6 +21,12 @@ export async function saveSearch(
   userId?: string
 ) {
   const db = getDb()
+
+  if (userId) {
+    // Ensure the profile exists to satisfy the foreign key constraint
+    await db.insert(profiles).values({ id: userId }).onConflictDoNothing()
+  }
+
   const [result] = await db
     .insert(searches)
     .values({

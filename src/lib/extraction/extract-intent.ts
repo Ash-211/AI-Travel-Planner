@@ -7,7 +7,12 @@ import {
 
 const GEMINI_MODELS = ["gemini-3.5-flash", "gemini-2.5-flash", "gemini-2.0-flash"]
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
-const OPENROUTER_MODEL = "meta-llama/llama-3.3-70b-instruct:free"
+const OPENROUTER_MODELS = [
+  "google/gemini-2.5-flash:free",
+  "meta-llama/llama-3.3-70b-instruct:free",
+  "google/gemini-2.5-pro:free",
+  "openrouter/auto"
+]
 
 const SYSTEM_PROMPT = `You extract travel intent from text into JSON. Output ONLY valid JSON, no explanation.
 
@@ -91,7 +96,7 @@ async function tryGemini(apiKey: string, prompt: string): Promise<TripRequest | 
             systemInstruction: SYSTEM_PROMPT,
             temperature: 0.1,
             responseMimeType: "application/json",
-            responseSchema: getTripRequestJsonSchema() as Schema,
+            responseSchema: getTripRequestJsonSchema() as unknown as Schema,
           }
         })
 
@@ -123,21 +128,23 @@ async function tryGemini(apiKey: string, prompt: string): Promise<TripRequest | 
 // ─── OpenRouter Path ──────────────────────────────────────────
 async function tryOpenRouter(apiKey: string, prompt: string): Promise<TripRequest | null> {
   let lastOpenRouterError: Error | null = null;
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    try {
-      console.log(`[extraction] Trying OpenRouter ${OPENROUTER_MODEL} (attempt ${attempt})...`)
+  
+  for (const model of OPENROUTER_MODELS) {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        console.log(`[extraction] Trying OpenRouter ${model} (attempt ${attempt})...`)
 
-      const response = await fetch(OPENROUTER_URL, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-          "HTTP-Referer": process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
-          "X-Title": "AI Travel Planner",
-        },
-        body: JSON.stringify({
-          model: OPENROUTER_MODEL,
-          messages: [
+        const response = await fetch(OPENROUTER_URL, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+            "HTTP-Referer": process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
+            "X-Title": "AI Travel Planner",
+          },
+          body: JSON.stringify({
+            model: model,
+            messages: [
             { role: "system", content: SYSTEM_PROMPT },
             { role: "user", content: `Parse this trip request into JSON:\n\n${prompt}` },
           ],
@@ -172,16 +179,17 @@ async function tryOpenRouter(apiKey: string, prompt: string): Promise<TripReques
       console.log("[extraction] OpenRouter raw output:", cleaned)
       return parseAndValidate(cleaned, "OpenRouter")
 
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error)
-      if (msg.includes("429") || msg.includes("rate-limited")) {
-        console.warn(`[extraction] OpenRouter attempt ${attempt} rate-limited. ${attempt < 2 ? "Retrying in 3s..." : "Giving up."}`)
-        if (attempt < 2) await sleep(3000)
-        continue
+      } catch (error) {
+        const msg = error instanceof Error ? error.message : String(error)
+        if (msg.includes("429") || msg.includes("rate-limited")) {
+          console.warn(`[extraction] OpenRouter ${model} attempt ${attempt} rate-limited. ${attempt < 2 ? "Retrying in 3s..." : "Trying next model..."}`)
+          if (attempt < 2) await sleep(3000)
+          continue
+        }
+        console.warn(`[extraction] OpenRouter error: ${msg.substring(0, 200)}`)
+        lastOpenRouterError = error instanceof Error ? error : new Error(msg)
+        break
       }
-      console.warn(`[extraction] OpenRouter error: ${msg.substring(0, 200)}`)
-      lastOpenRouterError = error instanceof Error ? error : new Error(msg)
-      break
     }
   }
 

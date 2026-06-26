@@ -14,7 +14,7 @@ import { relations } from "drizzle-orm"
 // ── PROFILES ────────────────────────────────────────────────────────────────
 // User profile — linked to auth provider (Phase 4). For now, optional.
 export const profiles = pgTable("profiles", {
-  id: uuid("id").primaryKey().defaultRandom(),
+  id: text("id").primaryKey(),
   displayName: text("display_name"),
   avatarUrl: text("avatar_url"),
   currencyPref: text("currency_pref").notNull().default("INR"), // ISO 4217
@@ -33,7 +33,7 @@ export const searches = pgTable(
   "searches",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id").references(() => profiles.id, { onDelete: "set null" }),
+    userId: text("user_id").references(() => profiles.id, { onDelete: "set null" }),
     rawPrompt: text("raw_prompt").notNull(),
     parsedIntent: jsonb("parsed_intent").notNull(), // Zod-validated TripRequest
     resultSummary: jsonb("result_summary"), // lightweight: counts, cheapest prices
@@ -58,7 +58,7 @@ export const trips = pgTable(
   "trips",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
+    userId: text("user_id")
       .notNull()
       .references(() => profiles.id, { onDelete: "cascade" }),
     searchId: uuid("search_id").references(() => searches.id, {
