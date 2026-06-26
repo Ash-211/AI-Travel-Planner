@@ -128,9 +128,9 @@ export async function fetchAll(req: TripRequest): Promise<FetchAllResult> {
   }
 
   const flights =
-    flightsResult.status === "fulfilled" ? flightsResult.value : []
+    (flightsResult.status === "fulfilled" ? flightsResult.value : []).filter(f => f.price.amount > 0)
   const hotels =
-    hotelsResult.status === "fulfilled" ? hotelsResult.value : []
+    (hotelsResult.status === "fulfilled" ? hotelsResult.value : []).filter(h => h.totalPrice.amount > 0)
   const geoapifyVenues =
     placesResult.status === "fulfilled" ? placesResult.value : []
   const overpassVenues =
