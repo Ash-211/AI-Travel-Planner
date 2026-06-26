@@ -127,13 +127,17 @@ End with a short encouraging line like "Scroll through the options below!"`,
           }).catch(console.error);
 
           controller.close()
-        } catch (streamError) {
-          console.error("[chat] Stream error:", streamError)
+        } catch (streamError: any) {
+          const msg = streamError?.message || String(streamError)
+          if (msg.includes("429") || msg.includes("RESOURCE_EXHAUSTED")) {
+            console.warn("[chat] Gemini rate limit hit. Falling back to OpenRouter...")
+          } else {
+            console.error("[chat] Stream error:", streamError)
+          }
           
           try {
             const openrouterKey = process.env.OPENROUTER_API_KEY
             if (openrouterKey) {
-              console.log("[chat] Falling back to OpenRouter for summary generation...")
               const fallbackResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
                 method: "POST",
                 headers: {

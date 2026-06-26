@@ -12,7 +12,7 @@ const PriceSchema = z.object({
 })
 
 export const NormalizedFlightSchema = z.object({
-  provider: z.enum(["duffel", "travelpayouts"]),
+  provider: z.enum(["duffel", "travelpayouts", "serpapi"]),
   offerId: z.string(),
   airline: z.string(),
   airlineLogoUrl: z.string().url().nullable(),
@@ -25,6 +25,7 @@ export const NormalizedFlightSchema = z.object({
   cabinClass: z.string().default("economy"),
   price: PriceSchema,
   deepLink: z.string().url().nullable(),
+  isReturn: z.boolean().optional(),
 })
 
 export type NormalizedFlight = z.infer<typeof NormalizedFlightSchema>
