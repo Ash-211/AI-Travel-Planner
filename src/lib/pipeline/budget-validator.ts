@@ -59,27 +59,34 @@ export async function validateBudget(
   hotelsWithConverted.sort((a, b) => a._convertedPrice - b._convertedPrice)
 
   // Find cheapest
-  const cheapestFlight = flightsWithConverted[0] || null
+  const outboundFlights = flightsWithConverted.filter(f => !f.isReturn)
+  const returnFlights = flightsWithConverted.filter(f => f.isReturn)
+  
+  const cheapestOutbound = outboundFlights[0] || null
+  const cheapestReturn = returnFlights[0] || null
+  const hasFlights = outboundFlights.length > 0 || returnFlights.length > 0
+  
+  const cheapestFlightCost = (cheapestOutbound?._convertedPrice || 0) + (cheapestReturn?._convertedPrice || 0)
   const cheapestHotel = hotelsWithConverted[0] || null
 
   // Budget check
   let filteredFlights = flightsWithConverted
   let filteredHotels = hotelsWithConverted
 
-  if (cheapestFlight && cheapestHotel) {
-    const cheapestCombo =
-      cheapestFlight._convertedPrice + cheapestHotel._convertedPrice
+  if (hasFlights && cheapestHotel) {
+    const cheapestCombo = cheapestFlightCost + cheapestHotel._convertedPrice
 
     if (cheapestCombo > budgetAmount) {
       // Over budget — keep closest matches + warning
       const overBy = cheapestCombo - budgetAmount
       warnings.push(
-        `Cheapest flight (${formatPrice(cheapestFlight._convertedPrice, budgetCurrency)}) + cheapest hotel (${formatPrice(cheapestHotel._convertedPrice, budgetCurrency)}) = ${formatPrice(cheapestCombo, budgetCurrency)}, which is ${formatPrice(overBy, budgetCurrency)} over your ${formatPrice(budgetAmount, budgetCurrency)} budget.`
+        `Cheapest flights (${formatPrice(cheapestFlightCost, budgetCurrency)}) + cheapest hotel (${formatPrice(cheapestHotel._convertedPrice, budgetCurrency)}) = ${formatPrice(cheapestCombo, budgetCurrency)}, which is ${formatPrice(overBy, budgetCurrency)} over your ${formatPrice(budgetAmount, budgetCurrency)} budget.`
       )
     } else {
       // Under budget — filter to combos within budget
+      // Very loose filter: no single flight or hotel should exceed the total combo threshold individually
       const maxFlightPrice = budgetAmount - cheapestHotel._convertedPrice
-      const maxHotelPrice = budgetAmount - cheapestFlight._convertedPrice
+      const maxHotelPrice = budgetAmount - cheapestFlightCost
 
       filteredFlights = flightsWithConverted.filter(
         (f) => f._convertedPrice <= maxFlightPrice
@@ -92,10 +99,10 @@ export async function validateBudget(
 
   // Sub-budget validation
   if (req.subBudgets) {
-    if (req.subBudgets.flights && cheapestFlight) {
-      if (cheapestFlight._convertedPrice > req.subBudgets.flights) {
+    if (req.subBudgets.flights && hasFlights) {
+      if (cheapestFlightCost > req.subBudgets.flights) {
         warnings.push(
-          `Cheapest flight (${formatPrice(cheapestFlight._convertedPrice, budgetCurrency)}) exceeds your flight budget of ${formatPrice(req.subBudgets.flights, budgetCurrency)}.`
+          `Cheapest round-trip flights (${formatPrice(cheapestFlightCost, budgetCurrency)}) exceeds your flight budget of ${formatPrice(req.subBudgets.flights, budgetCurrency)}.`
         )
       }
     }
@@ -121,7 +128,7 @@ export async function validateBudget(
   }
 
   // Calculate remaining budget
-  const flightsCheapestAmount = cheapestFlight?._convertedPrice ?? null
+  const flightsCheapestAmount = hasFlights ? cheapestFlightCost : null
   const hotelsCheapestAmount = cheapestHotel?._convertedPrice ?? null
   const remaining =
     flightsCheapestAmount !== null && hotelsCheapestAmount !== null
