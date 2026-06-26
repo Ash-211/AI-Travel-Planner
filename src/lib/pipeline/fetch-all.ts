@@ -4,6 +4,7 @@ import type { NormalizedHotel } from "@/lib/schemas/hotel"
 import type { NormalizedVenue } from "@/lib/schemas/venue"
 import { searchFlightsTravelpayouts } from "@/lib/clients/travelpayouts"
 import { searchFlights as searchFlightsDuffel } from "@/lib/clients/duffel"
+import { searchFlightsSerpApi } from "@/lib/clients/serpapi"
 import { searchHotels } from "@/lib/clients/booking"
 import { searchPlaces } from "@/lib/clients/geoapify"
 import { searchOverpass } from "@/lib/clients/overpass"
@@ -43,29 +44,33 @@ function deduplicateVenues(
 }
 
 /**
- * Search flights using Travelpayouts (primary) with Duffel as fallback.
- * Travelpayouts covers Indian domestic routes; Duffel has broader intl coverage.
+ * Search flights using SerpApi (Google Flights) as primary.
+ * Fallback to Travelpayouts (cached).
+ * Fallback to Duffel (test mock).
  */
 async function searchFlightsWithFallback(
   req: TripRequest
 ): Promise<NormalizedFlight[]> {
-  // Try Travelpayouts first (real flight data, Indian domestic routes)
-  const tpFlights = await searchFlightsTravelpayouts(req)
+  // 1. Try SerpApi (Live Google Flights Data)
+  const serpFlights = await searchFlightsSerpApi(req)
+  if (serpFlights.length > 0) {
+    console.log(`[fetch-all] Got ${serpFlights.length} flights from SerpApi`)
+    return serpFlights
+  }
 
+  // 2. Try Travelpayouts (Cached Data)
+  console.log("[fetch-all] SerpApi returned 0 flights, trying Travelpayouts...")
+  const tpFlights = await searchFlightsTravelpayouts(req)
   if (tpFlights.length > 0) {
-    console.log(
-      `[fetch-all] Got ${tpFlights.length} flights from Travelpayouts`
-    )
+    console.log(`[fetch-all] Got ${tpFlights.length} flights from Travelpayouts`)
     return tpFlights
   }
 
-  // Fallback to Duffel if Travelpayouts returns nothing
+  // 3. Fallback to Duffel (Mock Data in Test Mode)
   console.log("[fetch-all] Travelpayouts returned 0 flights, trying Duffel...")
   try {
     const duffelFlights = await searchFlightsDuffel(req)
-    console.log(
-      `[fetch-all] Got ${duffelFlights.length} flights from Duffel`
-    )
+    console.log(`[fetch-all] Got ${duffelFlights.length} flights from Duffel`)
     return duffelFlights
   } catch (error) {
     console.warn("[fetch-all] Duffel fallback failed:", error)

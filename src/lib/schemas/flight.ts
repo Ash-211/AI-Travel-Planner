@@ -12,7 +12,7 @@ const PriceSchema = z.object({
 })
 
 export const NormalizedFlightSchema = z.object({
-  provider: z.enum(["duffel", "travelpayouts"]),
+  provider: z.enum(["duffel", "travelpayouts", "serpapi"]),
   offerId: z.string(),
   airline: z.string(),
   airlineLogoUrl: z.string().url().nullable(),

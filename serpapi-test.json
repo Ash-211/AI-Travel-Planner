@@ -1,0 +1,984 @@
+{
+  "search_metadata": {
+    "id": "6a3e4502e3e176066d01c381",
+    "status": "Success",
+    "json_endpoint": "https://serpapi.com/searches/zBE7z18CGqbH4bPIIp4dYw/6a3e4502e3e176066d01c381.json",
+    "created_at": "2026-06-26 09:23:14 UTC",
+    "processed_at": "2026-06-26 09:23:14 UTC",
+    "google_flights_url": "https://www.google.com/travel/flights?hl=en&gl=us&curr=INR&tfs=CBwQAhoeEgoyMDI2LTA3LTE1agcIARIDREVMcgcIARIDRkNPQAFIAXABmAEC&tfu=EgIIAQ",
+    "raw_html_file": "https://serpapi.com/searches/zBE7z18CGqbH4bPIIp4dYw/6a3e4502e3e176066d01c381.html",
+    "prettify_html_file": "https://serpapi.com/searches/zBE7z18CGqbH4bPIIp4dYw/6a3e4502e3e176066d01c381.prettify",
+    "total_time_taken": 8.07
+  },
+  "search_parameters": {
+    "engine": "google_flights",
+    "hl": "en",
+    "gl": "us",
+    "type": "2",
+    "departure_id": "DEL",
+    "arrival_id": "FCO",
+    "outbound_date": "2026-07-15",
+    "currency": "INR"
+  },
+  "best_flights": [
+    {
+      "flights": [
+        {
+          "departure_airport": {
+            "name": "Indira Gandhi International Airport",
+            "id": "DEL",
+            "time": "2026-07-15 21:15"
+          },
+          "arrival_airport": {
+            "name": "Zayed International Airport",
+            "id": "AUH",
+            "time": "2026-07-15 23:15"
+          },
+          "duration": 210,
+          "airplane": "Boeing 777",
+          "airline": "Etihad",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/EY.png",
+          "travel_class": "Economy",
+          "flight_number": "EY 217",
+          "legroom": "31 in",
+          "extensions": [
+            "Average legroom (31 in)",
+            "Wi-Fi for a fee",
+            "In-seat power & USB outlets",
+            "On-demand video",
+            "Carbon emissions estimate: 203 kg"
+          ]
+        },
+        {
+          "departure_airport": {
+            "name": "Zayed International Airport",
+            "id": "AUH",
+            "time": "2026-07-16 14:10"
+          },
+          "arrival_airport": {
+            "name": "Leonardo da Vinci International Airport",
+            "id": "FCO",
+            "time": "2026-07-16 18:20"
+          },
+          "duration": 370,
+          "airplane": "Boeing 787",
+          "airline": "Etihad",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/EY.png",
+          "travel_class": "Economy",
+          "flight_number": "EY 83",
+          "legroom": "31 in",
+          "extensions": [
+            "Average legroom (31 in)",
+            "Wi-Fi for a fee",
+            "In-seat power & USB outlets",
+            "On-demand video",
+            "Carbon emissions estimate: 288 kg"
+          ],
+          "often_delayed_by_over_30_min": true
+        }
+      ],
+      "layovers": [
+        {
+          "duration": 895,
+          "name": "Zayed International Airport",
+          "id": "AUH",
+          "overnight": true
+        }
+      ],
+      "total_duration": 1475,
+      "carbon_emissions": {
+        "this_flight": 493000,
+        "typical_for_this_route": 519000,
+        "difference_percent": -5
+      },
+      "price": 23600,
+      "type": "One way",
+      "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/EY.png",
+      "booking_token": "WyJDalJJTVU0MFpXaHdkVVZDVFdOQlJUTk1kbWRDUnkwdExTMHRMUzB0TFMxdmVXSnBNMEZCUVVGQlIyOHRVbEZqVFdwWlZXbEJFZ3BGV1RJeE4zeEZXVGd6R2dzSXNMZ0JFQUFhQTBsT1VqZ2NjS1hEQVE9PSIsW1siREVMIiwiMjAyNi0wNy0xNSIsIkFVSCIsbnVsbCwiRVkiLCIyMTciXSxbIkFVSCIsIjIwMjYtMDctMTYiLCJGQ08iLG51bGwsIkVZIiwiODMiXV1d"
+    },
+    {
+      "flights": [
+        {
+          "departure_airport": {
+            "name": "Indira Gandhi International Airport",
+            "id": "DEL",
+            "time": "2026-07-15 11:00"
+          },
+          "arrival_airport": {
+            "name": "Dubai International Airport",
+            "id": "DXB",
+            "time": "2026-07-15 13:00"
+          },
+          "duration": 210,
+          "airplane": "Boeing 777",
+          "airline": "Emirates",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/EK.png",
+          "travel_class": "Economy",
+          "flight_number": "EK 511",
+          "legroom": "32 in",
+          "extensions": [
+            "Above average legroom (32 in)",
+            "Wi-Fi for a fee",
+            "In-seat power & USB outlets",
+            "On-demand video",
+            "Carbon emissions estimate: 187 kg"
+          ]
+        },
+        {
+          "departure_airport": {
+            "name": "Dubai International Airport",
+            "id": "DXB",
+            "time": "2026-07-15 15:30"
+          },
+          "arrival_airport": {
+            "name": "Leonardo da Vinci International Airport",
+            "id": "FCO",
+            "time": "2026-07-15 20:05"
+          },
+          "duration": 395,
+          "airplane": "Boeing 777",
+          "airline": "Emirates",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/EK.png",
+          "travel_class": "Economy",
+          "flight_number": "EK 95",
+          "legroom": "32 in",
+          "extensions": [
+            "Above average legroom (32 in)",
+            "Wi-Fi for a fee",
+            "In-seat power & USB outlets",
+            "On-demand video",
+            "Carbon emissions estimate: 356 kg"
+          ]
+        }
+      ],
+      "layovers": [
+        {
+          "duration": 150,
+          "name": "Dubai International Airport",
+          "id": "DXB"
+        }
+      ],
+      "total_duration": 755,
+      "carbon_emissions": {
+        "this_flight": 544000,
+        "typical_for_this_route": 519000,
+        "difference_percent": 5
+      },
+      "price": 38329,
+      "type": "One way",
+      "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/EK.png",
+      "booking_token": "WyJDalJJTVU0MFpXaHdkVVZDVFdOQlJUTk1kbWRDUnkwdExTMHRMUzB0TFMxdmVXSnBNMEZCUVVGQlIyOHRVbEZqVFdwWlZXbEJFZ3BGU3pVeE1YeEZTemsxR2dzSXVhc0NFQUFhQTBsT1VqZ2NjSmU5QWc9PSIsW1siREVMIiwiMjAyNi0wNy0xNSIsIkRYQiIsbnVsbCwiRUsiLCI1MTEiXSxbIkRYQiIsIjIwMjYtMDctMTUiLCJGQ08iLG51bGwsIkVLIiwiOTUiXV1d"
+    }
+  ],
+  "other_flights": [
+    {
+      "flights": [
+        {
+          "departure_airport": {
+            "name": "Indira Gandhi International Airport",
+            "id": "DEL",
+            "time": "2026-07-15 18:35"
+          },
+          "arrival_airport": {
+            "name": "Sharjah International Airport",
+            "id": "SHJ",
+            "time": "2026-07-15 21:05"
+          },
+          "duration": 240,
+          "airplane": "Airbus A320",
+          "airline": "Air Arabia",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/G9.png",
+          "travel_class": "Economy",
+          "flight_number": "G9 466",
+          "legroom": "30 in",
+          "extensions": [
+            "Average legroom (30 in)",
+            "Stream media to your device",
+            "Carbon emissions estimate: 207 kg"
+          ]
+        },
+        {
+          "departure_airport": {
+            "name": "Sharjah International Airport",
+            "id": "SHJ",
+            "time": "2026-07-16 16:35"
+          },
+          "arrival_airport": {
+            "name": "Leonardo da Vinci International Airport",
+            "id": "FCO",
+            "time": "2026-07-16 21:00"
+          },
+          "duration": 385,
+          "airplane": "Airbus A320neo",
+          "airline": "Air Arabia",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/G9.png",
+          "travel_class": "Economy",
+          "flight_number": "G9 662",
+          "legroom": "30 in",
+          "extensions": [
+            "Average legroom (30 in)",
+            "In-seat USB outlet",
+            "Stream media to your device",
+            "Carbon emissions estimate: 303 kg"
+          ]
+        }
+      ],
+      "layovers": [
+        {
+          "duration": 1170,
+          "name": "Sharjah International Airport",
+          "id": "SHJ",
+          "overnight": true
+        }
+      ],
+      "total_duration": 1795,
+      "carbon_emissions": {
+        "this_flight": 511000,
+        "typical_for_this_route": 519000,
+        "difference_percent": -2
+      },
+      "price": 27391,
+      "type": "One way",
+      "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/G9.png",
+      "booking_token": "WyJDalJJTVU0MFpXaHdkVVZDVFdOQlJUTk1kbWRDUnkwdExTMHRMUzB0TFMxdmVXSnBNMEZCUVVGQlIyOHRVbEZqVFdwWlZXbEJFZ3RIT1RRMk5ueEhPVFkyTWhvTENQL1ZBUkFBR2dOSlRsSTRISERWNGdFPSIsW1siREVMIiwiMjAyNi0wNy0xNSIsIlNISiIsbnVsbCwiRzkiLCI0NjYiXSxbIlNISiIsIjIwMjYtMDctMTYiLCJGQ08iLG51bGwsIkc5IiwiNjYyIl1dXQ=="
+    },
+    {
+      "flights": [
+        {
+          "departure_airport": {
+            "name": "Indira Gandhi International Airport",
+            "id": "DEL",
+            "time": "2026-07-15 16:10"
+          },
+          "arrival_airport": {
+            "name": "Hamad International Airport",
+            "id": "DOH",
+            "time": "2026-07-15 17:45"
+          },
+          "duration": 245,
+          "airplane": "Airbus A321",
+          "airline": "IndiGo",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/6E.png",
+          "travel_class": "Economy",
+          "flight_number": "6E 1345",
+          "ticket_also_sold_by": [
+            "Qatar Airways"
+          ],
+          "legroom": "28 in",
+          "extensions": [
+            "Below average legroom (28 in)",
+            "Carbon emissions estimate: 181 kg"
+          ],
+          "often_delayed_by_over_30_min": true
+        },
+        {
+          "departure_airport": {
+            "name": "Hamad International Airport",
+            "id": "DOH",
+            "time": "2026-07-16 02:25"
+          },
+          "arrival_airport": {
+            "name": "Leonardo da Vinci International Airport",
+            "id": "FCO",
+            "time": "2026-07-16 07:25"
+          },
+          "duration": 360,
+          "airplane": "Airbus A350",
+          "airline": "Qatar Airways",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/QR.png",
+          "travel_class": "Economy",
+          "flight_number": "QR 115",
+          "legroom": "31 in",
+          "extensions": [
+            "Average legroom (31 in)",
+            "Free Wi-Fi",
+            "In-seat power & USB outlets",
+            "On-demand video",
+            "Carbon emissions estimate: 305 kg"
+          ],
+          "overnight": true
+        }
+      ],
+      "layovers": [
+        {
+          "duration": 520,
+          "name": "Hamad International Airport",
+          "id": "DOH",
+          "overnight": true
+        }
+      ],
+      "total_duration": 1125,
+      "carbon_emissions": {
+        "this_flight": 487000,
+        "typical_for_this_route": 519000,
+        "difference_percent": -6
+      },
+      "price": 33300,
+      "type": "One way",
+      "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/multi.png",
+      "booking_token": "WyJDalJJTVU0MFpXaHdkVVZDVFdOQlJUTk1kbWRDUnkwdExTMHRMUzB0TFMxdmVXSnBNMEZCUVVGQlIyOHRVbEZqVFdwWlZXbEJFZ3cyUlRFek5EVjhVVkl4TVRVYUN3aVVoQUlRQUJvRFNVNVNPQnh3eUpNQyIsW1siREVMIiwiMjAyNi0wNy0xNSIsIkRPSCIsbnVsbCwiNkUiLCIxMzQ1Il0sWyJET0giLCIyMDI2LTA3LTE2IiwiRkNPIixudWxsLCJRUiIsIjExNSJdXV0="
+    },
+    {
+      "flights": [
+        {
+          "departure_airport": {
+            "name": "Indira Gandhi International Airport",
+            "id": "DEL",
+            "time": "2026-07-15 21:30"
+          },
+          "arrival_airport": {
+            "name": "Hamad International Airport",
+            "id": "DOH",
+            "time": "2026-07-15 23:05"
+          },
+          "duration": 245,
+          "airplane": "Airbus A320",
+          "airline": "IndiGo",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/6E.png",
+          "travel_class": "Economy",
+          "flight_number": "6E 1307",
+          "ticket_also_sold_by": [
+            "Qatar Airways"
+          ],
+          "legroom": "28 in",
+          "extensions": [
+            "Below average legroom (28 in)",
+            "Carbon emissions estimate: 190 kg"
+          ]
+        },
+        {
+          "departure_airport": {
+            "name": "Hamad International Airport",
+            "id": "DOH",
+            "time": "2026-07-16 09:15"
+          },
+          "arrival_airport": {
+            "name": "Leonardo da Vinci International Airport",
+            "id": "FCO",
+            "time": "2026-07-16 14:15"
+          },
+          "duration": 360,
+          "airplane": "Airbus A350",
+          "airline": "Qatar Airways",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/QR.png",
+          "travel_class": "Economy",
+          "flight_number": "QR 131",
+          "legroom": "31 in",
+          "extensions": [
+            "Average legroom (31 in)",
+            "Free Wi-Fi",
+            "In-seat power & USB outlets",
+            "On-demand video",
+            "Carbon emissions estimate: 305 kg"
+          ]
+        }
+      ],
+      "layovers": [
+        {
+          "duration": 610,
+          "name": "Hamad International Airport",
+          "id": "DOH",
+          "overnight": true
+        }
+      ],
+      "total_duration": 1215,
+      "carbon_emissions": {
+        "this_flight": 496000,
+        "typical_for_this_route": 519000,
+        "difference_percent": -4
+      },
+      "price": 33410,
+      "type": "One way",
+      "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/multi.png",
+      "booking_token": "WyJDalJJTVU0MFpXaHdkVVZDVFdOQlJUTk1kbWRDUnkwdExTMHRMUzB0TFMxdmVXSnBNMEZCUVVGQlIyOHRVbEZqVFdwWlZXbEJFZ3cyUlRFek1EZDhVVkl4TXpFYUN3aUNoUUlRQUJvRFNVNVNPQnh3dkpRQyIsW1siREVMIiwiMjAyNi0wNy0xNSIsIkRPSCIsbnVsbCwiNkUiLCIxMzA3Il0sWyJET0giLCIyMDI2LTA3LTE2IiwiRkNPIixudWxsLCJRUiIsIjEzMSJdXV0="
+    },
+    {
+      "flights": [
+        {
+          "departure_airport": {
+            "name": "Indira Gandhi International Airport",
+            "id": "DEL",
+            "time": "2026-07-15 10:25"
+          },
+          "arrival_airport": {
+            "name": "Hamad International Airport",
+            "id": "DOH",
+            "time": "2026-07-15 11:40"
+          },
+          "duration": 225,
+          "airplane": "Boeing 787",
+          "airline": "Qatar Airways",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/QR.png",
+          "travel_class": "Economy",
+          "flight_number": "QR 571",
+          "legroom": "31 in",
+          "extensions": [
+            "Average legroom (31 in)",
+            "Free Wi-Fi",
+            "In-seat power & USB outlets",
+            "On-demand video",
+            "Carbon emissions estimate: 200 kg"
+          ]
+        },
+        {
+          "departure_airport": {
+            "name": "Hamad International Airport",
+            "id": "DOH",
+            "time": "2026-07-16 02:25"
+          },
+          "arrival_airport": {
+            "name": "Leonardo da Vinci International Airport",
+            "id": "FCO",
+            "time": "2026-07-16 07:25"
+          },
+          "duration": 360,
+          "airplane": "Airbus A350",
+          "airline": "Qatar Airways",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/QR.png",
+          "travel_class": "Economy",
+          "flight_number": "QR 115",
+          "legroom": "31 in",
+          "extensions": [
+            "Average legroom (31 in)",
+            "Free Wi-Fi",
+            "In-seat power & USB outlets",
+            "On-demand video",
+            "Carbon emissions estimate: 305 kg"
+          ],
+          "overnight": true
+        }
+      ],
+      "layovers": [
+        {
+          "duration": 885,
+          "name": "Hamad International Airport",
+          "id": "DOH",
+          "overnight": true
+        }
+      ],
+      "total_duration": 1470,
+      "carbon_emissions": {
+        "this_flight": 506000,
+        "typical_for_this_route": 519000,
+        "difference_percent": -3
+      },
+      "price": 33656,
+      "type": "One way",
+      "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/QR.png",
+      "booking_token": "WyJDalJJTVU0MFpXaHdkVVZDVFdOQlJUTk1kbWRDUnkwdExTMHRMUzB0TFMxdmVXSnBNMEZCUVVGQlIyOHRVbEZqVFdwWlZXbEJFZ3RSVWpVM01YeFJVakV4TlJvTENQaUdBaEFBR2dOSlRsSTRISERCbGdJPSIsW1siREVMIiwiMjAyNi0wNy0xNSIsIkRPSCIsbnVsbCwiUVIiLCI1NzEiXSxbIkRPSCIsIjIwMjYtMDctMTYiLCJGQ08iLG51bGwsIlFSIiwiMTE1Il1dXQ=="
+    },
+    {
+      "flights": [
+        {
+          "departure_airport": {
+            "name": "Indira Gandhi International Airport",
+            "id": "DEL",
+            "time": "2026-07-15 07:40"
+          },
+          "arrival_airport": {
+            "name": "Helsinki Airport",
+            "id": "HEL",
+            "time": "2026-07-15 14:25"
+          },
+          "duration": 555,
+          "airplane": "Airbus A330",
+          "airline": "Finnair",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/AY.png",
+          "travel_class": "Economy",
+          "flight_number": "AY 122",
+          "legroom": "31 in",
+          "extensions": [
+            "Average legroom (31 in)",
+            "Wi-Fi for a fee",
+            "In-seat USB outlet",
+            "On-demand video",
+            "Carbon emissions estimate: 359 kg"
+          ]
+        },
+        {
+          "departure_airport": {
+            "name": "Helsinki Airport",
+            "id": "HEL",
+            "time": "2026-07-15 15:35"
+          },
+          "arrival_airport": {
+            "name": "Leonardo da Vinci International Airport",
+            "id": "FCO",
+            "time": "2026-07-15 18:00"
+          },
+          "duration": 205,
+          "airplane": "Airbus A321 (Sharklets)",
+          "airline": "Finnair",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/AY.png",
+          "travel_class": "Economy",
+          "flight_number": "AY 1763",
+          "legroom": "30 in",
+          "extensions": [
+            "Average legroom (30 in)",
+            "Wi-Fi for a fee",
+            "Carbon emissions estimate: 200 kg"
+          ]
+        }
+      ],
+      "layovers": [
+        {
+          "duration": 70,
+          "name": "Helsinki Airport",
+          "id": "HEL"
+        }
+      ],
+      "total_duration": 830,
+      "carbon_emissions": {
+        "this_flight": 560000,
+        "typical_for_this_route": 519000,
+        "difference_percent": 8
+      },
+      "price": 42929,
+      "type": "One way",
+      "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/AY.png",
+      "booking_token": "WyJDalJJTVU0MFpXaHdkVVZDVFdOQlJUTk1kbWRDUnkwdExTMHRMUzB0TFMxdmVXSnBNMEZCUVVGQlIyOHRVbEZqVFdwWlZXbEJFZ3hCV1RFeU1ueEJXVEUzTmpNYUN3aXh6d0lRQUJvRFNVNVNPQnh3bitNQyIsW1siREVMIiwiMjAyNi0wNy0xNSIsIkhFTCIsbnVsbCwiQVkiLCIxMjIiXSxbIkhFTCIsIjIwMjYtMDctMTUiLCJGQ08iLG51bGwsIkFZIiwiMTc2MyJdXV0="
+    },
+    {
+      "flights": [
+        {
+          "departure_airport": {
+            "name": "Indira Gandhi International Airport",
+            "id": "DEL",
+            "time": "2026-07-15 06:30"
+          },
+          "arrival_airport": {
+            "name": "Istanbul Airport",
+            "id": "IST",
+            "time": "2026-07-15 10:45"
+          },
+          "duration": 405,
+          "airplane": "Boeing 777",
+          "airline": "Turkish Airlines",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/TK.png",
+          "travel_class": "Economy",
+          "flight_number": "TK 717",
+          "legroom": "31 in",
+          "extensions": [
+            "Average legroom (31 in)",
+            "Wi-Fi for a fee",
+            "In-seat power & USB outlets",
+            "On-demand video",
+            "Carbon emissions estimate: 399 kg"
+          ]
+        },
+        {
+          "departure_airport": {
+            "name": "Istanbul Airport",
+            "id": "IST",
+            "time": "2026-07-15 12:20"
+          },
+          "arrival_airport": {
+            "name": "Leonardo da Vinci International Airport",
+            "id": "FCO",
+            "time": "2026-07-15 14:05"
+          },
+          "duration": 165,
+          "airplane": "Airbus A330",
+          "airline": "Turkish Airlines",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/TK.png",
+          "travel_class": "Economy",
+          "flight_number": "TK 1865",
+          "legroom": "31 in",
+          "extensions": [
+            "Average legroom (31 in)",
+            "Wi-Fi for a fee",
+            "In-seat power & USB outlets",
+            "On-demand video",
+            "Carbon emissions estimate: 117 kg"
+          ]
+        }
+      ],
+      "layovers": [
+        {
+          "duration": 95,
+          "name": "Istanbul Airport",
+          "id": "IST"
+        }
+      ],
+      "total_duration": 665,
+      "carbon_emissions": {
+        "this_flight": 517000,
+        "typical_for_this_route": 519000,
+        "difference_percent": 0
+      },
+      "price": 44298,
+      "type": "One way",
+      "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/TK.png",
+      "booking_token": "WyJDalJJTVU0MFpXaHdkVVZDVFdOQlJUTk1kbWRDUnkwdExTMHRMUzB0TFMxdmVXSnBNMEZCUVVGQlIyOHRVbEZqVFdwWlZXbEJFZ3hVU3pjeE4zeFVTekU0TmpVYUN3aUsyZ0lRQUJvRFNVNVNPQnh3eWU0QyIsW1siREVMIiwiMjAyNi0wNy0xNSIsIklTVCIsbnVsbCwiVEsiLCI3MTciXSxbIklTVCIsIjIwMjYtMDctMTUiLCJGQ08iLG51bGwsIlRLIiwiMTg2NSJdXV0="
+    },
+    {
+      "flights": [
+        {
+          "departure_airport": {
+            "name": "Indira Gandhi International Airport",
+            "id": "DEL",
+            "time": "2026-07-15 13:10"
+          },
+          "arrival_airport": {
+            "name": "Leonardo da Vinci International Airport",
+            "id": "FCO",
+            "time": "2026-07-15 19:00"
+          },
+          "duration": 560,
+          "airplane": "Boeing 787",
+          "airline": "Air India",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/AI.png",
+          "travel_class": "Economy",
+          "flight_number": "AI 123",
+          "legroom": "33 in",
+          "extensions": [
+            "Above average legroom (33 in)",
+            "In-seat power & USB outlets",
+            "Stream media to your device",
+            "Carbon emissions estimate: 411 kg"
+          ]
+        }
+      ],
+      "total_duration": 560,
+      "carbon_emissions": {
+        "this_flight": 411000,
+        "typical_for_this_route": 519000,
+        "difference_percent": -21
+      },
+      "price": 49353,
+      "type": "One way",
+      "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/AI.png",
+      "booking_token": "WyJDalJJTVU0MFpXaHdkVVZDVFdOQlJUTk1kbWRDUnkwdExTMHRMUzB0TFMxdmVXSnBNMEZCUVVGQlIyOHRVbEZqVFdwWlZXbEJFZ1ZCU1RFeU14b0xDTW1CQXhBQUdnTkpUbEk0SEhDem1BTT0iLFtbIkRFTCIsIjIwMjYtMDctMTUiLCJGQ08iLG51bGwsIkFJIiwiMTIzIl1dXQ=="
+    },
+    {
+      "flights": [
+        {
+          "departure_airport": {
+            "name": "Indira Gandhi International Airport",
+            "id": "DEL",
+            "time": "2026-07-15 03:00"
+          },
+          "arrival_airport": {
+            "name": "Leonardo da Vinci International Airport",
+            "id": "FCO",
+            "time": "2026-07-15 08:10"
+          },
+          "duration": 520,
+          "airplane": "Airbus A330-900neo",
+          "airline": "ITA",
+          "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/AZ.png",
+          "travel_class": "Economy",
+          "flight_number": "AZ 769",
+          "legroom": "31 in",
+          "extensions": [
+            "Average legroom (31 in)",
+            "Wi-Fi for a fee",
+            "In-seat USB outlet",
+            "On-demand video",
+            "Carbon emissions estimate: 365 kg"
+          ],
+          "overnight": true,
+          "often_delayed_by_over_30_min": true
+        }
+      ],
+      "total_duration": 520,
+      "carbon_emissions": {
+        "this_flight": 366000,
+        "typical_for_this_route": 519000,
+        "difference_percent": -29
+      },
+      "price": 53544,
+      "type": "One way",
+      "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/AZ.png",
+      "booking_token": "WyJDalJJTVU0MFpXaHdkVVZDVFdOQlJUTk1kbWRDUnkwdExTMHRMUzB0TFMxdmVXSnBNMEZCUVVGQlIyOHRVbEZqVFdwWlZXbEJFZ1ZCV2pjMk9Sb0xDS2lpQXhBQUdnTkpUbEk0SEhDTHV3TT0iLFtbIkRFTCIsIjIwMjYtMDctMTUiLCJGQ08iLG51bGwsIkFaIiwiNzY5Il1dXQ=="
+    }
+  ],
+  "price_insights": {
+    "lowest_price": 23600,
+    "price_level": "typical",
+    "typical_price_range": [
+      23500,
+      29000
+    ],
+    "price_history": [
+      [
+        1777141800,
+        31837
+      ],
+      [
+        1777228200,
+        31837
+      ],
+      [
+        1777314600,
+        33593
+      ],
+      [
+        1777401000,
+        33590
+      ],
+      [
+        1777487400,
+        33604
+      ],
+      [
+        1777573800,
+        33613
+      ],
+      [
+        1777660200,
+        33621
+      ],
+      [
+        1777746600,
+        33621
+      ],
+      [
+        1777833000,
+        33621
+      ],
+      [
+        1777919400,
+        33619
+      ],
+      [
+        1778005800,
+        33631
+      ],
+      [
+        1778092200,
+        33641
+      ],
+      [
+        1778178600,
+        33624
+      ],
+      [
+        1778265000,
+        33611
+      ],
+      [
+        1778351400,
+        30267
+      ],
+      [
+        1778437800,
+        23803
+      ],
+      [
+        1778524200,
+        23810
+      ],
+      [
+        1778610600,
+        23959
+      ],
+      [
+        1778697000,
+        23878
+      ],
+      [
+        1778783400,
+        27450
+      ],
+      [
+        1778869800,
+        27461
+      ],
+      [
+        1778956200,
+        27461
+      ],
+      [
+        1779042600,
+        27461
+      ],
+      [
+        1779129000,
+        28775
+      ],
+      [
+        1779215400,
+        28822
+      ],
+      [
+        1779301800,
+        28889
+      ],
+      [
+        1779388200,
+        28923
+      ],
+      [
+        1779474600,
+        28835
+      ],
+      [
+        1779561000,
+        28835
+      ],
+      [
+        1779647400,
+        28835
+      ],
+      [
+        1779733800,
+        28702
+      ],
+      [
+        1779820200,
+        28625
+      ],
+      [
+        1779906600,
+        28702
+      ],
+      [
+        1779993000,
+        28741
+      ],
+      [
+        1780079400,
+        28777
+      ],
+      [
+        1780165800,
+        28777
+      ],
+      [
+        1780252200,
+        28777
+      ],
+      [
+        1780338600,
+        30010
+      ],
+      [
+        1780425000,
+        28522
+      ],
+      [
+        1780511400,
+        28556
+      ],
+      [
+        1780597800,
+        28651
+      ],
+      [
+        1780684200,
+        28658
+      ],
+      [
+        1780770600,
+        28658
+      ],
+      [
+        1780857000,
+        28521
+      ],
+      [
+        1780943400,
+        23755
+      ],
+      [
+        1781029800,
+        23791
+      ],
+      [
+        1781116200,
+        23771
+      ],
+      [
+        1781202600,
+        23755
+      ],
+      [
+        1781289000,
+        23823
+      ],
+      [
+        1781375400,
+        23823
+      ],
+      [
+        1781461800,
+        23823
+      ],
+      [
+        1781548200,
+        23742
+      ],
+      [
+        1781634600,
+        23617
+      ],
+      [
+        1781721000,
+        23608
+      ],
+      [
+        1781807400,
+        23596
+      ],
+      [
+        1781893800,
+        23573
+      ],
+      [
+        1781980200,
+        23573
+      ],
+      [
+        1782066600,
+        23573
+      ],
+      [
+        1782153000,
+        23611
+      ],
+      [
+        1782239400,
+        23603
+      ],
+      [
+        1782325800,
+        23637
+      ],
+      [
+        1782412200,
+        23600
+      ]
+    ]
+  },
+  "airports": [
+    {
+      "departure": [
+        {
+          "airport": {
+            "id": "DEL",
+            "name": "Indira Gandhi International Airport"
+          },
+          "city": "New Delhi",
+          "country": "India",
+          "country_code": "IN",
+          "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRkRqzwP-0z4pH29-KifVzfrxM5wwXx56g3Hoo_ebldH9Fy8a8EjGqPzd3fZqJSKoE5tSIRC2iGJxgqzQ",
+          "thumbnail": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSY7HqndXM-ihFCu1qUKosYR--X_yXSd-0mkQHeSUaG5rkpq5Y6uxD8CMmYUCdngZE7mV0onuN2zv_aVxGGO8xv4FMcpMlWvbXdvJFcemY"
+        }
+      ],
+      "arrival": [
+        {
+          "airport": {
+            "id": "FCO",
+            "name": "Leonardo da Vinci International Airport"
+          },
+          "city": "Rome",
+          "country": "Italy",
+          "country_code": "IT",
+          "image": "https://encrypted-tbn1.gstatic.com/images?q=tbn:ANd9GcT2IU9ZUmvhvThfVJdnmh0sazh2RYI04-GSv0_GLCW7m3TnPpi1XYRNkIuXyL-bdJRgPn7Akcbg6zmDzw",
+          "thumbnail": "https://encrypted-tbn1.gstatic.com/images?q=tbn:ANd9GcRM_5snkSVZsnpG8dhW0NGx_Pdwk592nbBjmyqu-UxZDclvuBr6HXfXd0Fm7TYGVQpVCCr4RC6TGTmOgyP6KwpvZr0tGGnpZ7ukzP8RPLA"
+        }
+      ]
+    }
+  ]
+}
