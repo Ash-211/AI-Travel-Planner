@@ -403,29 +403,29 @@ export function ChatDashboard() {
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col md:flex-row h-full pt-[80px] md:pt-[80px] pb-[80px] md:pb-0 px-4 md:px-6 gap-4 max-w-[1600px] mx-auto w-full">
+      <main className="flex-1 flex flex-col md:flex-row h-full pt-[80px] md:pt-[80px] pb-[80px] md:pb-0 px-4 md:px-6 gap-4 w-full">
         
         {/* Left Pane: Chat Window */}
         <section className="w-full md:w-[45%] lg:w-[40%] h-[calc(100vh-100px)] bg-[#1a1a1a] rounded-2xl border border-white/10 flex flex-col relative z-10 overflow-hidden mt-4">
-          <div className="p-4 md:p-6 pb-4 border-b border-white/10 bg-[#1a1a1a] z-10">
+          <div className="p-3 md:px-5 md:py-3 border-b border-white/10 bg-[#1a1a1a] z-10 shrink-0">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-3">
                 <Link href="/dashboard" className="text-white/60 hover:text-white transition-colors">
-                  <ArrowLeft size={20} />
+                  <ArrowLeft size={16} />
                 </Link>
                 <div>
-                  <h1 className="text-xl md:text-2xl font-bold text-white mb-0.5">{tripTitle}</h1>
-                  <p className="text-white/50 text-xs">
-                    {startDate && endDate ? `Date: ${new Date(startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} to ${new Date(endDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}` : 'Plan your next trip'}
+                  <h1 className="text-lg md:text-xl font-bold text-white leading-tight">{tripTitle}</h1>
+                  <p className="text-white/50 text-[11px] leading-tight mt-0.5">
+                    {startDate && endDate ? `${new Date(startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} - ${new Date(endDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}` : 'Plan your next trip'}
                   </p>
                 </div>
               </div>
               <button 
                 onClick={() => setIsBudgetExpanded(!isBudgetExpanded)}
-                className={`p-2 rounded-lg transition-colors ${isBudgetExpanded ? 'bg-secondary-container/20 text-secondary-container' : 'bg-white/5 hover:bg-white/10 text-white/70'}`}
+                className={`p-1.5 rounded-lg transition-colors ${isBudgetExpanded ? 'bg-secondary-container/20 text-secondary-container' : 'bg-white/5 hover:bg-white/10 text-white/70'}`}
                 title="Budget Settings"
               >
-                <Wallet size={18} />
+                <Wallet size={16} />
               </button>
             </div>
             
@@ -557,17 +557,20 @@ export function ChatDashboard() {
           
           <div className="flex-1 overflow-y-auto px-4 md:px-6 py-6 space-y-6 scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent">
             {messages.map((msg) => (
-              <div key={msg.id} className={`flex items-start gap-4 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
-                <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${msg.role === 'user' ? 'bg-white/10' : 'bg-secondary-container/20 text-secondary-container'}`}>
-                  {msg.role === 'user' ? <UserIcon size={16} /> : <Bot size={16} />}
-                </div>
+              <div key={msg.id} className={`flex w-full ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                 <div 
-                  className={`max-w-[85%] rounded-2xl p-4 shadow-sm ${
+                  className={`rounded-2xl p-4 shadow-sm flex flex-col gap-3 ${
                     msg.role === 'user' 
-                      ? 'bg-white/10 text-white rounded-tr-sm' 
-                      : 'bg-transparent text-white/90 border border-white/5 rounded-tl-sm'
+                      ? 'bg-white/10 text-white rounded-tr-sm max-w-[90%]' 
+                      : 'bg-transparent text-white/90 border border-white/5 rounded-tl-sm w-full'
                   }`}
                 >
+                  <div className={`flex items-center gap-2 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
+                    <div className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${msg.role === 'user' ? 'bg-white/20' : 'bg-secondary-container/20 text-secondary-container'}`}>
+                      {msg.role === 'user' ? <UserIcon size={12} /> : <Bot size={12} />}
+                    </div>
+                    <span className="text-xs font-semibold text-white/50">{msg.role === 'user' ? 'You' : 'Miles'}</span>
+                  </div>
                   <div className="text-sm leading-relaxed">
                     {msg.streamingText !== undefined ? (
                       <p className="whitespace-pre-wrap">{msg.streamingText}<span className="inline-block w-1.5 h-4 bg-secondary-container animate-pulse ml-0.5 align-middle" /></p>
@@ -580,14 +583,19 @@ export function ChatDashboard() {
             ))}
             
             {isLoading && (
-              <div className="flex items-start gap-4">
-                <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 bg-secondary-container/20 text-secondary-container">
-                  <Bot size={16} />
-                </div>
-                <div className="max-w-[75%] rounded-2xl p-4 shadow-sm bg-transparent text-white/90 border border-white/5 rounded-tl-sm flex items-center gap-1.5 h-[52px]">
-                  <div className="w-1.5 h-1.5 bg-secondary-container rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-                  <div className="w-1.5 h-1.5 bg-secondary-container rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
-                  <div className="w-1.5 h-1.5 bg-secondary-container rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+              <div className="flex w-full justify-start">
+                <div className="w-full rounded-2xl p-4 shadow-sm bg-transparent text-white/90 border border-white/5 rounded-tl-sm flex flex-col gap-3">
+                  <div className="flex items-center gap-2">
+                    <div className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 bg-secondary-container/20 text-secondary-container">
+                      <Bot size={12} />
+                    </div>
+                    <span className="text-xs font-semibold text-white/50">Miles</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 h-5 ml-1">
+                    <div className="w-1.5 h-1.5 bg-secondary-container rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                    <div className="w-1.5 h-1.5 bg-secondary-container rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                    <div className="w-1.5 h-1.5 bg-secondary-container rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                  </div>
                 </div>
               </div>
             )}

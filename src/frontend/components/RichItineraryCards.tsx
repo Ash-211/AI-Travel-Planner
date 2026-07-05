@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useRef } from 'react';
-import { PlaneTakeoff, Hotel, Utensils, Wallet, ChevronDown, ChevronUp, ChevronLeft, ChevronRight } from 'lucide-react';
+import React, { useRef, useEffect, useState } from 'react';
+import { PlaneTakeoff, Hotel, Utensils, Wallet, ChevronLeft, ChevronRight } from 'lucide-react';
 import { FlightCard } from './cards/FlightCard';
 import { HotelCard } from './cards/HotelCard';
 import { VenueCard } from './cards/VenueCard';
@@ -13,10 +13,6 @@ interface RichItineraryCardsProps {
 
 export function RichItineraryCards({ data }: RichItineraryCardsProps) {
   const { budget, flights, hotels, venues } = data;
-  
-  const [flightsExpanded, setFlightsExpanded] = useState(false);
-  const [hotelsExpanded, setHotelsExpanded] = useState(false);
-  const [venuesExpanded, setVenuesExpanded] = useState(false);
 
   const targetCurrency = data.request?.totalBudget?.currency || 'USD';
   const currencyRates = data.currencyRates || {};
@@ -26,18 +22,53 @@ export function RichItineraryCards({ data }: RichItineraryCardsProps) {
 
   const scroll = (ref: React.RefObject<HTMLDivElement | null>, dir: 'left' | 'right') => {
     if (ref.current) {
-      ref.current.scrollBy({ left: dir === 'left' ? -320 : 320, behavior: 'smooth' });
+      const child = ref.current.children[0] as HTMLElement;
+      const scrollAmount = child ? child.offsetWidth + 12 : 320; // 12px for gap-3
+      ref.current.scrollBy({ left: dir === 'left' ? -scrollAmount : scrollAmount, behavior: 'smooth' });
     }
   };
 
+  useEffect(() => {
+    const handleWheel = (e: WheelEvent) => {
+      const container = e.currentTarget as HTMLDivElement;
+      // Only override if mostly vertical scrolling
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        const atLeft = container.scrollLeft <= 0;
+        const atRight = Math.ceil(container.scrollLeft + container.clientWidth) >= container.scrollWidth;
+        
+        if ((e.deltaY > 0 && !atRight) || (e.deltaY < 0 && !atLeft)) {
+          e.preventDefault();
+          container.scrollBy({ left: e.deltaY * 1.5 }); // Multiply for a faster, smoother feel
+        }
+      }
+    };
+
+    const flights = flightsRef.current;
+    const hotels = hotelsRef.current;
+
+    flights?.addEventListener('wheel', handleWheel, { passive: false });
+    hotels?.addEventListener('wheel', handleWheel, { passive: false });
+
+    return () => {
+      flights?.removeEventListener('wheel', handleWheel);
+      hotels?.removeEventListener('wheel', handleWheel);
+    };
+  }, []);
+
+  const [flightFilter, setFlightFilter] = useState<'outbound' | 'return'>('outbound');
+
   // Score and sort data
   const scoredFlights = flights ? scoreFlights(flights) : [];
+  const hasReturnFlights = scoredFlights.some(f => f.isReturn);
+  const displayedFlights = scoredFlights.filter(f => 
+    flightFilter === 'return' ? f.isReturn : !f.isReturn
+  );
   const scoredHotels = hotels ? scoreHotels(hotels) : [];
   // Venues are just passed through (we can add scoring later if needed)
   const sortedVenues = venues || [];
 
   return (
-    <div className="flex flex-col gap-6 text-sm w-full max-w-2xl">
+    <div className="flex flex-col gap-6 text-sm w-full">
       <p className="font-semibold text-base mb-2 text-white">Here are my smart recommendations for {data.request.destination.city}:</p>
       
       {/* Budget Summary */}
@@ -63,9 +94,21 @@ export function RichItineraryCards({ data }: RichItineraryCardsProps) {
       {/* Flights Section */}
       {scoredFlights.length > 0 && (
         <div className="flex flex-col gap-3">
-          <h4 className="font-semibold flex items-center gap-2 text-white text-base"><PlaneTakeoff size={18}/> Best Flight Itineraries</h4>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="font-semibold flex items-center gap-2 text-white text-base"><PlaneTakeoff size={18}/> Best Flight Itineraries</h4>
+            {hasReturnFlights && (
+              <select 
+                value={flightFilter}
+                onChange={(e) => setFlightFilter(e.target.value as 'outbound' | 'return')}
+                className="bg-[#242424] text-white/90 text-xs font-semibold border border-white/10 hover:border-white/30 rounded-lg px-3 py-1.5 outline-none focus:border-secondary-container transition-colors cursor-pointer"
+              >
+                <option value="outbound">Outbound Flights</option>
+                <option value="return">Return Flights</option>
+              </select>
+            )}
+          </div>
           <div className="relative group">
-            {scoredFlights.length > 2 && (
+            {displayedFlights.length > 2 && (
               <>
                 <button onClick={() => scroll(flightsRef, 'left')} className="hidden md:flex absolute left-0 top-1/2 -translate-y-1/2 -translate-x-4 z-10 bg-[#2a2a2a] hover:bg-secondary-container hover:text-black border border-white/10 text-white rounded-full p-1.5 shadow-xl opacity-0 group-hover:opacity-100 transition-all items-center justify-center">
                   <ChevronLeft size={20}/>
@@ -75,20 +118,16 @@ export function RichItineraryCards({ data }: RichItineraryCardsProps) {
                 </button>
               </>
             )}
-            <div ref={flightsRef} className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory scrollbar-hide scroll-smooth" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
-              {scoredFlights.slice(0, flightsExpanded ? scoredFlights.length : 6).map((f, i) => (
-                <FlightCard key={i} flight={f} targetCurrency={targetCurrency} currencyRates={currencyRates} />
-              ))}
+            <div ref={flightsRef} className="flex gap-3 overflow-x-auto pb-2 snap-x snap-proximity scrollbar-hide" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+              {displayedFlights.length > 0 ? (
+                displayedFlights.map((f, i) => (
+                  <FlightCard key={i} flight={f} targetCurrency={targetCurrency} currencyRates={currencyRates} />
+                ))
+              ) : (
+                <div className="text-white/50 text-sm py-4 italic">No {flightFilter} flights found.</div>
+              )}
             </div>
           </div>
-          {scoredFlights.length > 4 && (
-            <button 
-              onClick={() => setFlightsExpanded(!flightsExpanded)}
-              className="flex items-center justify-center gap-1 text-xs font-semibold text-white/50 hover:text-white transition-colors py-2 bg-white/5 hover:bg-white/10 rounded-lg mt-1"
-            >
-              {flightsExpanded ? <><ChevronUp size={14}/> Show Less</> : <><ChevronDown size={14}/> View all {scoredFlights.length} flights</>}
-            </button>
-          )}
         </div>
       )}
 
@@ -107,20 +146,12 @@ export function RichItineraryCards({ data }: RichItineraryCardsProps) {
                 </button>
               </>
             )}
-            <div ref={hotelsRef} className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory scrollbar-hide scroll-smooth" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
-              {scoredHotels.slice(0, hotelsExpanded ? scoredHotels.length : 6).map((h, i) => (
+            <div ref={hotelsRef} className="flex gap-3 overflow-x-auto pb-2 snap-x snap-proximity scrollbar-hide" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+              {scoredHotels.map((h, i) => (
                 <HotelCard key={i} hotel={h} targetCurrency={targetCurrency} currencyRates={currencyRates} />
               ))}
             </div>
           </div>
-          {scoredHotels.length > 5 && (
-            <button 
-              onClick={() => setHotelsExpanded(!hotelsExpanded)}
-              className="flex items-center justify-center gap-1 text-xs font-semibold text-white/50 hover:text-white transition-colors py-2 bg-white/5 hover:bg-white/10 rounded-lg mt-1"
-            >
-              {hotelsExpanded ? <><ChevronUp size={14}/> Show Less</> : <><ChevronDown size={14}/> View all {scoredHotels.length} hotels</>}
-            </button>
-          )}
         </div>
       )}
 
@@ -129,18 +160,10 @@ export function RichItineraryCards({ data }: RichItineraryCardsProps) {
         <div className="flex flex-col gap-3">
           <h4 className="font-semibold flex items-center gap-2 text-white text-base mt-2"><Utensils size={18}/> Recommended Spots</h4>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {sortedVenues.slice(0, venuesExpanded ? sortedVenues.length : 6).map((v: any, i: number) => (
+            {sortedVenues.map((v: any, i: number) => (
               <VenueCard key={i} venue={v} />
             ))}
           </div>
-          {sortedVenues.length > 6 && (
-            <button 
-              onClick={() => setVenuesExpanded(!venuesExpanded)}
-              className="flex items-center justify-center gap-1 text-xs font-semibold text-white/50 hover:text-white transition-colors py-2 bg-white/5 hover:bg-white/10 rounded-lg mt-1"
-            >
-              {venuesExpanded ? <><ChevronUp size={14}/> Show Less</> : <><ChevronDown size={14}/> View all {sortedVenues.length} spots</>}
-            </button>
-          )}
         </div>
       )}
 
