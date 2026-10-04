@@ -5,6 +5,7 @@ import { PlaneTakeoff, Hotel, Utensils, Wallet, ChevronLeft, ChevronRight } from
 import { FlightCard } from './cards/FlightCard';
 import { HotelCard } from './cards/HotelCard';
 import { VenueCard } from './cards/VenueCard';
+import { DayPlanTimeline } from './cards/DayPlanTimeline';
 import { scoreFlights, scoreHotels } from '@/lib/pipeline/score-results';
 
 interface RichItineraryCardsProps {
@@ -153,6 +154,11 @@ export function RichItineraryCards({ data }: RichItineraryCardsProps) {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Day-by-Day Timeline */}
+      {data.dayPlan && data.dayPlan.length > 0 && (
+        <DayPlanTimeline days={data.dayPlan} />
       )}
 
       {/* Venues Section */}
