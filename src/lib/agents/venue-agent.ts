@@ -50,7 +50,7 @@ export const venueAgent: Agent = {
 
       ctx.venues = deduplicateVenues(geoapifyVenues, overpassVenues)
 
-      const categories = new Set(ctx.venues.map(v => v.category))
+      const categories = new Set(ctx.venues.map(v => v.types[0] || 'place'))
       const catList = Array.from(categories).slice(0, 3).join(", ")
 
       onUpdate(createUpdate("venues", "done", `✅ Found ${ctx.venues.length} places (${catList})`))

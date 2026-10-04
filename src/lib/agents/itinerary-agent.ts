@@ -45,7 +45,7 @@ export const itineraryAgent: Agent = {
 
       // Prepare context for the LLM
       const venueContext = ctx.venues.map(v => 
-        `- ${v.name} (${v.category}): ${v.rating ? v.rating + '⭐' : ''}`
+        `- ${v.name} (${v.types[0] || 'Venue'}): ${v.rating ? v.rating + '⭐' : ''}`
       ).join("\n")
       
       const hotelContext = ctx.hotels && ctx.hotels.length > 0 

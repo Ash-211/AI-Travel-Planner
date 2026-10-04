@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     const stream = new ReadableStream({
       async start(controller) {
         
-        let searchId: number | undefined;
+        let searchId: string | undefined;
         let finalItinerary: any = null;
 
         // 1. Run the Multi-Agent Orchestrator
