@@ -8,6 +8,7 @@ import { Send, Map as MapIcon, PersonStanding, Hotel, Utensils, Navigation, Plan
 import { UserButton } from '@clerk/nextjs';
 import { RichItineraryCards } from './RichItineraryCards';
 import { useMapStore } from '@/frontend/hooks/useMapStore';
+import { PlaceDetailsModal } from './cards/PlaceDetailsModal';
 
 const MapPanel = dynamic(() => import('./MapPanel'), { ssr: false, loading: () => <div className="w-full h-full bg-[#121212] animate-pulse rounded-2xl"></div> });
 
@@ -686,6 +687,8 @@ export function ChatDashboard() {
           <span className="font-semibold text-[10px] mt-1">My Trips</span>
         </Link>
       </nav>
+      
+      <PlaceDetailsModal />
     </div>
   );
 }

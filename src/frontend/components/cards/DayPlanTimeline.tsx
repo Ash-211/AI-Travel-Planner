@@ -1,5 +1,6 @@
 import React from 'react';
-import { Calendar, Clock, MapPin, Coffee, Car, Bed, Activity } from 'lucide-react';
+import { Calendar, Clock, MapPin, Coffee, Car, Bed, Activity, ExternalLink } from 'lucide-react';
+import { useMapStore } from '@/frontend/hooks/useMapStore';
 
 interface TimeSlot {
   time: string;
@@ -36,6 +37,23 @@ export function DayPlanTimeline({ days }: { days: DayPlan[] }) {
       case 'hotel': return 'text-purple-400 bg-purple-400/10 border-purple-400/20';
       case 'sightseeing': return 'text-secondary-container bg-secondary-container/10 border-secondary-container/20';
       default: return 'text-gray-400 bg-gray-400/10 border-gray-400/20';
+    }
+  };
+
+  const { venues, hotels, setActivePinId, setFlyTo } = useMapStore();
+
+  const handleVenueClick = (venueName: string) => {
+    // Try to find the exact venue or hotel by name
+    const venue = venues.find(v => v.name === venueName);
+    if (venue) {
+      setActivePinId(venue.placeId);
+      setFlyTo({ lat: venue.location.lat, lng: venue.location.lng, zoom: 16 });
+      return;
+    }
+    const hotel = hotels.find(h => h.name === venueName);
+    if (hotel) {
+      setActivePinId(hotel.hotelId);
+      setFlyTo({ lat: hotel.location.lat, lng: hotel.location.lng, zoom: 16 });
     }
   };
 
@@ -79,7 +97,15 @@ export function DayPlanTimeline({ days }: { days: DayPlan[] }) {
                     
                     {(slot.notes || slot.venueName) && (
                       <div className="text-white/60 text-xs mt-1 bg-white/5 p-2.5 rounded-lg border border-white/5 inline-block">
-                        {slot.venueName && <p className="font-medium text-white/80 mb-0.5">📍 {slot.venueName}</p>}
+                        {slot.venueName && (
+                          <p 
+                            className="font-medium text-secondary-container hover:text-white mb-0.5 cursor-pointer flex items-center gap-1 transition-colors"
+                            onClick={() => handleVenueClick(slot.venueName!)}
+                            title="Show on Map"
+                          >
+                            <MapPin size={12} /> {slot.venueName} <ExternalLink size={10} className="opacity-50" />
+                          </p>
+                        )}
                         {slot.notes && <p className="italic">{slot.notes}</p>}
                       </div>
                     )}

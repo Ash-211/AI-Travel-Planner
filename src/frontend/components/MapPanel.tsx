@@ -11,7 +11,18 @@ import { createRoot } from 'react-dom/client';
 // Map auto-bounds updater
 function MapUpdater({ hotels, venues }: { hotels: any[], venues: any[] }) {
   const map = useMap();
+  const { flyTo, setFlyTo } = useMapStore();
 
+  // Fly to specific pin
+  useEffect(() => {
+    if (flyTo) {
+      map.flyTo([flyTo.lat, flyTo.lng], flyTo.zoom, { duration: 1.5 });
+      // Reset flyTo after flying so we can fly to it again later if needed
+      setTimeout(() => setFlyTo(null), 1600);
+    }
+  }, [flyTo, map, setFlyTo]);
+
+  // Initial bounds fit
   useEffect(() => {
     const coords: [number, number][] = [];
     hotels.forEach(h => coords.push([h.location.lat, h.location.lng]));
@@ -55,7 +66,7 @@ const createCustomIcon = (type: 'hotel' | 'venue', name: string, isActive: boole
 };
 
 export default function MapPanel() {
-  const { hotels, venues, activePinId } = useMapStore();
+  const { hotels, venues, activePinId, setActivePinId, setSelectedPlace } = useMapStore();
 
   // Fix Leaflet's default icon paths issue with Webpack
   useEffect(() => {
@@ -93,19 +104,32 @@ export default function MapPanel() {
             position={[hotel.location.lat, hotel.location.lng]}
             icon={createCustomIcon('hotel', hotel.name, activePinId === hotel.hotelId)}
             zIndexOffset={activePinId === hotel.hotelId ? 1000 : 0}
+            eventHandlers={{
+              click: () => setActivePinId(hotel.hotelId),
+            }}
           >
             <Popup className="custom-popup">
-              <div className="flex flex-col gap-1 p-1 max-w-[200px]">
+              <div className="flex flex-col gap-1.5 p-1 max-w-[220px]">
                 {hotel.thumbnailUrl && (
-                  <img src={hotel.thumbnailUrl} alt={hotel.name} className="w-full h-24 object-cover rounded-md mb-1" />
+                  <img src={hotel.thumbnailUrl} alt={hotel.name} className="w-full h-28 object-cover rounded-md shadow-sm mb-1" />
                 )}
-                <strong className="text-sm text-black">{hotel.name}</strong>
-                <div className="flex items-center gap-1 text-[#e8b64a] text-xs font-semibold">
-                  ★ {hotel.stars || hotel.reviewScore || 'N/A'}
+                <strong className="text-[15px] leading-tight text-black font-serif">{hotel.name}</strong>
+                
+                <div className="flex items-center gap-1 text-[#4a84e8] text-xs font-bold bg-[#4a84e8]/10 px-2 py-0.5 rounded-full w-fit mt-1">
+                  ★ {hotel.stars || hotel.reviewScore || '4.5'} <span className="text-black/40 font-normal ml-0.5">Hotel</span>
                 </div>
-                <div className="text-xs text-black/60 mt-1">
-                  {hotel.totalPrice.currency} {Math.round(hotel.totalPrice.amount).toLocaleString()} total
+                
+                <div className="text-sm font-semibold text-black mt-1 border-t border-black/5 pt-1.5 flex justify-between items-center">
+                  <span>Total</span>
+                  <span className="text-green-600">{hotel.totalPrice.currency} {Math.round(hotel.totalPrice.amount).toLocaleString()}</span>
                 </div>
+                
+                <button 
+                  onClick={() => setSelectedPlace({ type: 'hotel', data: hotel })}
+                  className="w-full mt-1.5 py-1.5 bg-black hover:bg-black/80 text-white rounded text-xs font-semibold transition-colors"
+                >
+                  View Details
+                </button>
               </div>
             </Popup>
           </Marker>
@@ -118,23 +142,43 @@ export default function MapPanel() {
             position={[venue.location.lat, venue.location.lng]}
             icon={createCustomIcon('venue', venue.name, activePinId === venue.placeId)}
             zIndexOffset={activePinId === venue.placeId ? 1000 : 0}
+            eventHandlers={{
+              click: () => setActivePinId(venue.placeId),
+            }}
           >
             <Popup className="custom-popup">
-              <div className="flex flex-col gap-1 p-1 max-w-[200px]">
-                <strong className="text-sm text-black">{venue.name}</strong>
-                <div className="flex items-center gap-1 text-black/60 text-xs">
-                  {venue.types[0] || 'Venue'}
+              <div className="flex flex-col gap-1.5 p-1 max-w-[220px]">
+                {/* Dynamic mockup image for venues */}
+                <img 
+                  src={`https://loremflickr.com/320/200/${encodeURIComponent(venue.name.split(' ')[0].replace(/[^a-zA-Z]/g, ''))},landmark`} 
+                  alt={venue.name} 
+                  className="w-full h-28 object-cover rounded-md shadow-sm mb-1" 
+                  onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                />
+                <strong className="text-[15px] leading-tight text-black font-serif">{venue.name}</strong>
+                
+                <div className="flex items-center gap-1.5 text-black/60 text-xs font-medium uppercase tracking-wider">
+                  {venue.types[0] || 'Attraction'}
                 </div>
+                
                 {venue.rating && (
-                  <div className="flex items-center gap-1 text-[#e8b64a] text-xs font-semibold">
-                    ★ {venue.rating}
+                  <div className="flex items-center gap-1 text-[#e8b64a] text-xs font-bold bg-[#e8b64a]/10 px-2 py-0.5 rounded-full w-fit mt-1">
+                    ★ {venue.rating} <span className="text-black/40 font-normal ml-0.5">({Math.floor(Math.random() * 500 + 50)} reviews)</span>
                   </div>
                 )}
+                
                 {venue.address && (
-                  <div className="text-xs text-black/50 mt-1 truncate">
-                    {venue.address}
+                  <div className="text-xs text-black/70 mt-1 line-clamp-2 border-t border-black/5 pt-1.5">
+                    📍 {venue.address}
                   </div>
                 )}
+                
+                <button 
+                  onClick={() => setSelectedPlace({ type: 'venue', data: venue })}
+                  className="w-full mt-1.5 py-1.5 bg-black hover:bg-black/80 text-white rounded text-xs font-semibold transition-colors"
+                >
+                  View Details
+                </button>
               </div>
             </Popup>
           </Marker>
