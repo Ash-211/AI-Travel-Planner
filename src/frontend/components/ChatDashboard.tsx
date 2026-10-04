@@ -12,6 +12,7 @@ import { useMapStore } from '@/frontend/hooks/useMapStore';
 const MapPanel = dynamic(() => import('./MapPanel'), { ssr: false, loading: () => <div className="w-full h-full bg-[#121212] animate-pulse rounded-2xl"></div> });
 
 export function ChatDashboard() {
+  const [agentUpdates, setAgentUpdates] = useState<{agent: string, status: string, message: string, timestamp: number}[]>([]);
   const [messages, setMessages] = useState<any[]>([
     {
       id: 1,
@@ -107,6 +108,7 @@ export function ChatDashboard() {
     setMessages(newMessages);
     setInputValue('');
     setIsLoading(true);
+    setAgentUpdates([]);
 
     let assistantMsgId = Date.now() + 1;
 
@@ -156,6 +158,22 @@ export function ChatDashboard() {
 
         const chunk = decoder.decode(value, { stream: true });
         fullText += chunk;
+
+        // --- Extract and remove Agent Updates ---
+        const updateRegex = /__AGENT_UPDATE__([\s\S]*?)__AGENT_UPDATE__/g;
+        let match;
+        while ((match = updateRegex.exec(fullText)) !== null) {
+          try {
+            const update = JSON.parse(match[1]);
+            setAgentUpdates(prev => {
+              // Replace existing update for the same agent if it's there
+              const filtered = prev.filter(u => u.agent !== update.agent);
+              return [...filtered, update].sort((a, b) => a.timestamp - b.timestamp);
+            });
+          } catch(e) {}
+        }
+        fullText = fullText.replace(/__AGENT_UPDATE__[\s\S]*?__AGENT_UPDATE__\n?/g, '');
+        // ----------------------------------------
 
         // Extract title if present
         let displayFullText = fullText;
@@ -582,19 +600,42 @@ export function ChatDashboard() {
               </div>
             ))}
             
-            {isLoading && (
-              <div className="flex w-full justify-start">
-                <div className="w-full rounded-2xl p-4 shadow-sm bg-transparent text-white/90 border border-white/5 rounded-tl-sm flex flex-col gap-3">
+            {/* Progress Tracker (shows while loading OR if updates exist and streaming) */}
+            {(isLoading || (agentUpdates.length > 0 && messages[messages.length - 1]?.streamingText !== undefined)) && (
+              <div className="flex w-full justify-start animate-fade-in-up">
+                <div className="w-full rounded-2xl p-4 shadow-sm bg-transparent text-white/90 border border-white/5 rounded-tl-sm flex flex-col gap-4">
                   <div className="flex items-center gap-2">
                     <div className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 bg-secondary-container/20 text-secondary-container">
                       <Bot size={12} />
                     </div>
-                    <span className="text-xs font-semibold text-white/50">Miles</span>
+                    <span className="text-xs font-semibold text-white/50 flex items-center gap-2">
+                      Miles <span className="text-secondary-container/70 font-mono tracking-wider text-[10px]">PLANNING...</span>
+                    </span>
                   </div>
-                  <div className="flex items-center gap-1.5 h-5 ml-1">
-                    <div className="w-1.5 h-1.5 bg-secondary-container rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-                    <div className="w-1.5 h-1.5 bg-secondary-container rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
-                    <div className="w-1.5 h-1.5 bg-secondary-container rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                  
+                  <div className="space-y-3 pl-8">
+                    {agentUpdates.map((update, idx) => (
+                      <div key={idx} className="flex items-center gap-3 text-sm">
+                        {update.status === 'started' ? (
+                          <div className="w-3 h-3 border-2 border-secondary-container border-t-transparent rounded-full animate-spin shrink-0" />
+                        ) : update.status === 'done' ? (
+                          <div className="text-green-400 shrink-0 text-xs">✓</div>
+                        ) : (
+                          <div className="text-red-400 shrink-0 text-xs">✗</div>
+                        )}
+                        <span className={update.status === 'started' ? 'text-white/80' : 'text-white/40'}>
+                          {update.message}
+                        </span>
+                      </div>
+                    ))}
+                    
+                    {isLoading && agentUpdates.length === 0 && (
+                      <div className="flex items-center gap-1.5 h-5">
+                        <div className="w-1.5 h-1.5 bg-secondary-container rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                        <div className="w-1.5 h-1.5 bg-secondary-container rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                        <div className="w-1.5 h-1.5 bg-secondary-container rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

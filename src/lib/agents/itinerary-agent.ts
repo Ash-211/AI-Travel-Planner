@@ -1,0 +1,121 @@
+import { GoogleGenAI } from "@google/genai"
+import type { Agent, AgentResult, AgentUpdate, TripContext, DayPlan, TimeSlot } from "./types"
+import { createUpdate } from "./types"
+
+/**
+ * Itinerary Planner Agent
+ *
+ * Uses Gemini to generate a structured day-by-day itinerary based on the
+ * fetched flights, hotels, and venues.
+ */
+export const itineraryAgent: Agent = {
+  name: "itinerary",
+  description: "Plans your daily activities and timeline",
+
+  async run(ctx: TripContext, onUpdate: (u: AgentUpdate) => void): Promise<AgentResult> {
+    if (!ctx.tripRequest || !ctx.venues || ctx.venues.length === 0) {
+      return { success: false, error: "Missing data for itinerary planning" }
+    }
+
+    onUpdate(createUpdate("itinerary", "started", `📅 Planning your daily itinerary...`))
+
+    const geminiKey = process.env.GEMINI_API_KEY
+    if (!geminiKey) {
+      onUpdate(createUpdate("itinerary", "error", `❌ Missing Gemini API key for itinerary generation`))
+      return { success: false, error: "Missing API key" }
+    }
+
+    try {
+      const ai = new GoogleGenAI({ apiKey: geminiKey })
+      
+      const req = ctx.tripRequest
+      const dest = req.destination.city
+      
+      // Calculate trip duration (default to 3 days if not specified)
+      let numDays = 3
+      if (req.returnDate) {
+         const start = new Date(req.departureDate)
+         const end = new Date(req.returnDate)
+         const diffTime = Math.abs(end.getTime() - start.getTime())
+         numDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1
+      }
+      
+      // Cap at 5 days to avoid massive generation times/token limits for now
+      numDays = Math.min(numDays, 5)
+
+      // Prepare context for the LLM
+      const venueContext = ctx.venues.map(v => 
+        `- ${v.name} (${v.category}): ${v.rating ? v.rating + '⭐' : ''}`
+      ).join("\n")
+      
+      const hotelContext = ctx.hotels && ctx.hotels.length > 0 
+        ? `Top hotel recommendation: ${ctx.hotels[0].name}` 
+        : "No specific hotel selected yet."
+
+      const prompt = `You are an expert travel planner. Create a realistic ${numDays}-day itinerary for a trip to ${dest}.
+      
+      Trip Details:
+      - Start Date: ${req.departureDate}
+      - Duration: ${numDays} days
+      - Travelers: ${req.groupSize || 1}
+      - Dietary: ${req.dietaryConstraints?.join(", ") || "None"}
+      
+      Available Venues & Activities (Pick from these primarily!):
+      ${venueContext}
+      
+      Hotel Context:
+      ${hotelContext}
+      
+      Format the output as a valid JSON array of DayPlan objects.
+      DO NOT wrap the JSON in markdown code blocks, output ONLY the raw JSON array.
+      
+      Example shape:
+      [
+        {
+          "day": 1,
+          "date": "2026-07-15",
+          "title": "Arrival and Exploring Downtown",
+          "slots": [
+            { "time": "02:00 PM", "activity": "Check into hotel", "category": "hotel" },
+            { "time": "04:00 PM", "activity": "Visit Central Park", "category": "sightseeing", "venueName": "Central Park" }
+          ]
+        }
+      ]
+      
+      Rules:
+      1. Create exactly ${numDays} days.
+      2. Spread out activities logically by time of day.
+      3. Valid categories: "transport", "sightseeing", "food", "hotel", "free".
+      4. Try to link activities to the provided venueNames where applicable.`
+
+      const response = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: prompt,
+        config: {
+          responseMimeType: "application/json",
+          temperature: 0.7,
+        }
+      })
+
+      const rawJson = response.text || "[]"
+      let dayPlan: DayPlan[] = []
+      
+      try {
+        dayPlan = JSON.parse(rawJson)
+      } catch (parseErr) {
+        console.error("[itinerary-agent] Failed to parse JSON", parseErr, rawJson)
+        // Fallback or just empty
+        dayPlan = []
+      }
+
+      ctx.dayPlan = dayPlan
+
+      onUpdate(createUpdate("itinerary", "done", `✅ Day-by-day itinerary generated!`))
+      return { success: true }
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      onUpdate(createUpdate("itinerary", "error", `❌ Itinerary generation failed: ${msg}`))
+      return { success: false, error: msg }
+    }
+  },
+}
