@@ -7,7 +7,7 @@ import { assembleItinerary } from "@/lib/pipeline/assemble"
 export async function POST(request: Request) {
   try {
     const body = await request.json()
-    const { prompt, userMessage } = body
+    const { prompt, userMessage, previousContext } = body
 
     if (!prompt || typeof prompt !== "string") {
       return new Response(
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
 
         // 1. Run the Multi-Agent Orchestrator
         // We pass a callback that streams updates live to the frontend!
-        const ctx = await runTripPlanningOrchestrator(prompt, userMessage, (update) => {
+        const ctx = await runTripPlanningOrchestrator(prompt, userMessage, previousContext, (update) => {
           // Stream the update as a specially formatted JSON chunk
           const updateChunk = `__AGENT_UPDATE__${JSON.stringify(update)}__AGENT_UPDATE__\n`
           controller.enqueue(encoder.encode(updateChunk))

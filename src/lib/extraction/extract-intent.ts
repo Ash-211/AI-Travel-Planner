@@ -51,14 +51,26 @@ Today: ${new Date().toISOString().split("T")[0]}`
  * Strategy: Try Google Gemini first (fastest). If Gemini is down,
  * automatically fall back to OpenRouter (reliable free tier).
  */
-export async function extractIntent(prompt: string): Promise<TripRequest> {
+export async function extractIntent(prompt: string, previousContext?: any): Promise<TripRequest> {
   let lastError: Error | null = null;
+  
+  let dynamicSystemPrompt = SYSTEM_PROMPT;
+  if (previousContext) {
+     dynamicSystemPrompt += `\n\nCRITICAL FOLLOW-UP INSTRUCTIONS:
+The user is asking a follow-up question to modify an EXISTING trip. 
+Here is the JSON of their PREVIOUS trip request:
+${JSON.stringify(previousContext, null, 2)}
+
+You MUST merge the user's new request into this previous context. 
+If they just say "find me cheaper hotels", KEEP the origin, destination, and dates exactly the same, but lower the hotel budget.
+ONLY change the fields they explicitly ask to change. Retain ALL other fields from the previous context.`
+  }
 
   // --- ATTEMPT 1: Google Gemini (primary) ---
   const geminiKey = process.env.GEMINI_API_KEY
   if (geminiKey) {
     try {
-      const result = await tryGemini(geminiKey, prompt)
+      const result = await tryGemini(geminiKey, prompt, dynamicSystemPrompt)
       if (result) return result
     } catch (e: any) {
       lastError = e;
@@ -69,7 +81,7 @@ export async function extractIntent(prompt: string): Promise<TripRequest> {
   const openrouterKey = process.env.OPENROUTER_API_KEY
   if (openrouterKey) {
     try {
-      const result = await tryOpenRouter(openrouterKey, prompt)
+      const result = await tryOpenRouter(openrouterKey, prompt, dynamicSystemPrompt)
       if (result) return result
     } catch (e: any) {
       lastError = e;
@@ -80,7 +92,7 @@ export async function extractIntent(prompt: string): Promise<TripRequest> {
 }
 
 // ─── Gemini Path ──────────────────────────────────────────────
-async function tryGemini(apiKey: string, prompt: string): Promise<TripRequest | null> {
+async function tryGemini(apiKey: string, prompt: string, systemInstruction: string): Promise<TripRequest | null> {
   const ai = new GoogleGenAI({ apiKey })
   let lastGeminiError: Error | null = null;
 
@@ -93,7 +105,7 @@ async function tryGemini(apiKey: string, prompt: string): Promise<TripRequest | 
           model,
           contents: prompt,
           config: {
-            systemInstruction: SYSTEM_PROMPT,
+            systemInstruction: systemInstruction,
             temperature: 0.1,
             responseMimeType: "application/json",
             responseSchema: getTripRequestJsonSchema() as unknown as Schema,
@@ -126,7 +138,7 @@ async function tryGemini(apiKey: string, prompt: string): Promise<TripRequest | 
 }
 
 // ─── OpenRouter Path ──────────────────────────────────────────
-async function tryOpenRouter(apiKey: string, prompt: string): Promise<TripRequest | null> {
+async function tryOpenRouter(apiKey: string, prompt: string, systemInstruction: string): Promise<TripRequest | null> {
   let lastOpenRouterError: Error | null = null;
   
   for (const model of OPENROUTER_MODELS) {
@@ -145,7 +157,7 @@ async function tryOpenRouter(apiKey: string, prompt: string): Promise<TripReques
           body: JSON.stringify({
             model: model,
             messages: [
-            { role: "system", content: SYSTEM_PROMPT },
+            { role: "system", content: systemInstruction },
             { role: "user", content: `Parse this trip request into JSON:\n\n${prompt}` },
           ],
           response_format: {

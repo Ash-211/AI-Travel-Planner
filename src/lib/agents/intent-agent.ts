@@ -16,7 +16,7 @@ export const intentAgent: Agent = {
     onUpdate(createUpdate("intent", "started", "🧠 Understanding your trip request..."))
 
     try {
-      const tripRequest = await extractIntent(ctx.userPrompt)
+      const tripRequest = await extractIntent(ctx.userPrompt, ctx.previousContext)
       ctx.tripRequest = tripRequest
 
       const dest = tripRequest.destination.city

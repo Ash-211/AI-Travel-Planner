@@ -38,7 +38,7 @@ export function Dashboard() {
     }
   };
 
-  const ghibliImage = "https://images.unsplash.com/photo-1499856871958-5b9627545d1a?w=800&q=80"; // Using the nice Paris image as placeholder
+  const defaultImage = "https://images.unsplash.com/photo-1499856871958-5b9627545d1a?w=800&q=80";
   
   const mapSearchToCard = (search: any, index: number) => {
     const summary = search.resultSummary || {};
@@ -48,6 +48,17 @@ export function Dashboard() {
       ? `${summary.totalBudget.currency} ${Math.round(summary.totalBudget.amount).toLocaleString()}`
       : 'N/A';
     
+    // Try to find a dynamic image from venues or hotels
+    let dynamicImage = defaultImage;
+    if (summary.venues && summary.venues.length > 0) {
+      const venueWithImg = summary.venues.find((v: any) => v.thumbnailUrl);
+      if (venueWithImg) dynamicImage = venueWithImg.thumbnailUrl;
+    }
+    if (dynamicImage === defaultImage && summary.hotels && summary.hotels.length > 0) {
+      const hotelWithImg = summary.hotels.find((h: any) => h.thumbnailUrl);
+      if (hotelWithImg) dynamicImage = hotelWithImg.thumbnailUrl;
+    }
+    
     // Assign a rotation based on index
     const rotations = ['-rotate-2', 'rotate-2', '-rotate-1', 'rotate-3'];
     const zIndexes = ['z-10', 'z-20', 'z-30', 'z-40'];
@@ -56,7 +67,7 @@ export function Dashboard() {
       id: search.id,
       name: dest,
       subtitle: 'Planned Trip',
-      image: ghibliImage,
+      image: dynamicImage,
       date,
       budget: budgetStr,
       tags: [`${summary.flightCount || 0} Flights`, `${summary.hotelCount || 0} Hotels`],

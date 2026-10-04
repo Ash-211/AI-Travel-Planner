@@ -16,6 +16,7 @@ import { itineraryAgent } from "./itinerary-agent"
 export async function runTripPlanningOrchestrator(
   prompt: string,
   userMessage: string | undefined,
+  previousContext: any | undefined,
   onUpdate: (update: AgentUpdate) => void
 ): Promise<TripContext> {
   
@@ -23,6 +24,7 @@ export async function runTripPlanningOrchestrator(
   const ctx: TripContext = {
     userPrompt: prompt,
     userMessage,
+    previousContext,
     updates: [],
   }
 

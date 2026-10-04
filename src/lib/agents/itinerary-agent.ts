@@ -88,16 +88,46 @@ export const itineraryAgent: Agent = {
       3. Valid categories: "transport", "sightseeing", "food", "hotel", "free".
       4. Try to link activities to the provided venueNames where applicable.`
 
-      const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-          temperature: 0.7,
-        }
-      })
+      let rawJson = "[]";
+      try {
+        const response = await ai.models.generateContent({
+          model: "gemini-2.5-flash",
+          contents: prompt,
+          config: {
+            responseMimeType: "application/json",
+            temperature: 0.4,
+          }
+        })
+        rawJson = response.text || "[]";
+      } catch (geminiError: any) {
+        console.warn("[itinerary-agent] Gemini generation failed, trying OpenRouter fallback...", geminiError.message);
+        const openrouterKey = process.env.OPENROUTER_API_KEY;
+        if (!openrouterKey) throw geminiError;
 
-      const rawJson = response.text || "[]"
+        const fallbackResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${openrouterKey}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            model: "openrouter/auto",
+            messages: [{ role: "user", content: prompt }]
+          })
+        });
+        
+        if (!fallbackResponse.ok) {
+           throw new Error("OpenRouter fallback failed with status: " + fallbackResponse.status);
+        }
+
+        const fallbackData = await fallbackResponse.json();
+        const textContent = fallbackData.choices?.[0]?.message?.content || "[]";
+        
+        // Extract JSON array if OpenRouter wrapped it in markdown
+        const jsonMatch = textContent.match(/\[\s*\{[\s\S]*\}\s*\]/);
+        rawJson = jsonMatch ? jsonMatch[0] : textContent;
+      }
+
       let dayPlan: DayPlan[] = []
       
       try {

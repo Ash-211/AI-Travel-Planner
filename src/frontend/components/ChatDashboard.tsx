@@ -124,10 +124,13 @@ export function ChatDashboard() {
 
       const fullPrompt = userText + setupPrompt + budgetPrompt;
 
+      const lastDataMessage = messages.slice().reverse().find(m => m.role === 'assistant' && m.data);
+      const previousContext = lastDataMessage?.data?.request || null;
+
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: fullPrompt, userMessage: userText }),
+        body: JSON.stringify({ prompt: fullPrompt, userMessage: userText, previousContext }),
       });
 
       if (!res.ok) {

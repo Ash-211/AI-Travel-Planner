@@ -33,6 +33,7 @@ export interface TripContext {
   // ── Input ──
   userPrompt: string
   userMessage?: string
+  previousContext?: any
 
   // ── Phase 1: Intent (IntentAgent) ──
   tripRequest?: TripRequest
