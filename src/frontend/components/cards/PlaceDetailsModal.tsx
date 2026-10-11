@@ -43,14 +43,17 @@ export function PlaceDetailsModal() {
 
   // Generate 4 mock images for the gallery based on the place name
   const cleanName = data.name.split(' ')[0].replace(/[^a-zA-Z]/g, '') || 'travel';
-  // Dynamic gallery with fallbacks
+  // Dynamic gallery with fallbacks using curated aesthetic travel photography
+  const fallbackAestheticLandmark = 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=800&q=80';
+  const fallbackAestheticHotel = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80';
+
   let gallery = details?.images && details.images.length >= 4 
     ? details.images 
     : [
-        data.thumbnailUrl || `https://loremflickr.com/600/400/${cleanName},${isHotel ? 'hotel' : 'landmark'}?lock=1`,
-        `https://loremflickr.com/600/400/${cleanName},${isHotel ? 'room' : 'view'}?lock=2`,
-        `https://loremflickr.com/600/400/${cleanName},${isHotel ? 'lobby' : 'architecture'}?lock=3`,
-        `https://loremflickr.com/600/400/${cleanName},${isHotel ? 'bed' : 'tourist'}?lock=4`,
+        data.thumbnailUrl || (isHotel ? fallbackAestheticHotel : fallbackAestheticLandmark),
+        isHotel ? 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=800&q=80' : 'https://images.unsplash.com/photo-1552832230-c0197dd311b5?auto=format&fit=crop&w=800&q=80',
+        isHotel ? 'https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=800&q=80' : 'https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?auto=format&fit=crop&w=800&q=80',
+        isHotel ? 'https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=800&q=80' : 'https://images.unsplash.com/photo-1506973035872-a4ec16b8e8d9?auto=format&fit=crop&w=800&q=80',
       ];
       
   // Dynamic description
@@ -89,16 +92,16 @@ export function PlaceDetailsModal() {
             ) : (
               <>
                 <div className="col-span-2 row-span-2 rounded-2xl overflow-hidden bg-black">
-                  <img src={gallery[0]} alt={data.name} className="w-full h-full object-cover hover:scale-105 transition-transform duration-500" onError={(e) => (e.target as HTMLImageElement).src = `https://loremflickr.com/600/400/${cleanName}?lock=1`} />
+                  <img src={gallery[0]} alt={data.name} className="w-full h-full object-cover hover:scale-105 transition-transform duration-500" onError={(e) => (e.target as HTMLImageElement).src = isHotel ? fallbackAestheticHotel : fallbackAestheticLandmark} />
                 </div>
                 <div className="col-span-1 row-span-1 rounded-2xl overflow-hidden bg-black">
-                  <img src={gallery[1]} alt={data.name} className="w-full h-full object-cover hover:scale-105 transition-transform duration-500" onError={(e) => (e.target as HTMLImageElement).src = `https://loremflickr.com/600/400/${cleanName}?lock=2`} />
+                  <img src={gallery[1]} alt={data.name} className="w-full h-full object-cover hover:scale-105 transition-transform duration-500" onError={(e) => (e.target as HTMLImageElement).src = isHotel ? fallbackAestheticHotel : 'https://images.unsplash.com/photo-1552832230-c0197dd311b5?auto=format&fit=crop&w=800&q=80'} />
                 </div>
                 <div className="col-span-1 row-span-1 rounded-2xl overflow-hidden bg-black">
-                  <img src={gallery[2]} alt={data.name} className="w-full h-full object-cover hover:scale-105 transition-transform duration-500" onError={(e) => (e.target as HTMLImageElement).src = `https://loremflickr.com/600/400/${cleanName}?lock=3`} />
+                  <img src={gallery[2]} alt={data.name} className="w-full h-full object-cover hover:scale-105 transition-transform duration-500" onError={(e) => (e.target as HTMLImageElement).src = isHotel ? fallbackAestheticHotel : 'https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?auto=format&fit=crop&w=800&q=80'} />
                 </div>
                 <div className="col-span-2 row-span-1 rounded-2xl overflow-hidden relative bg-black">
-                  <img src={gallery[3]} alt={data.name} className="w-full h-full object-cover hover:scale-105 transition-transform duration-500" onError={(e) => (e.target as HTMLImageElement).src = `https://loremflickr.com/600/400/${cleanName}?lock=4`} />
+                  <img src={gallery[3]} alt={data.name} className="w-full h-full object-cover hover:scale-105 transition-transform duration-500" onError={(e) => (e.target as HTMLImageElement).src = isHotel ? fallbackAestheticHotel : 'https://images.unsplash.com/photo-1506973035872-a4ec16b8e8d9?auto=format&fit=crop&w=800&q=80'} />
                   <div className="absolute inset-0 bg-black/20 hover:bg-transparent transition-colors cursor-pointer flex items-center justify-center">
                     <span className="bg-white/90 text-black px-4 py-2 rounded-lg font-semibold text-sm">View all photos</span>
                   </div>

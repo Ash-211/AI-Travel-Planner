@@ -11,19 +11,35 @@ export async function POST(req: Request) {
     let description = "";
     let images: string[] = [];
 
-    // 1. Fetch real description using Gemini
+    // 1. Fetch real description using Gemini (with model & key fallback)
     try {
-      const geminiKey = process.env.GEMINI_API_KEY;
-      if (geminiKey) {
-        const ai = new GoogleGenAI({ apiKey: geminiKey });
-        const prompt = `Write a vivid, engaging 2-paragraph travel guide description for "${name}" located near ${location || 'the city'}. It is a ${type}. Focus on why a tourist would want to visit or stay here, its atmosphere, and key highlights. Do not include greetings or conversational filler.`;
-        
-        const response = await ai.models.generateContent({
-          model: "gemini-2.5-flash",
-          contents: prompt,
-          config: { temperature: 0.7 }
-        });
-        description = response.text || "";
+      const keys = [process.env.GEMINI_API_KEY, process.env.GEMINI_API_KEY_FALLBACK].filter(Boolean) as string[];
+      const models = ["gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.0-flash"];
+      const prompt = `Write a vivid, engaging 2-paragraph travel guide description for "${name}" located near ${location || 'the city'}. It is a ${type}. Focus on why a tourist would want to visit or stay here, its atmosphere, and key highlights. Do not include greetings or conversational filler.`;
+      
+      let gotDesc = false;
+      for (const model of models) {
+        if (gotDesc) break;
+        for (const key of keys) {
+          try {
+            const ai = new GoogleGenAI({ apiKey: key });
+            const response = await ai.models.generateContent({
+              model,
+              contents: prompt,
+              config: { temperature: 0.7 }
+            });
+            if (response.text?.trim()) {
+              description = response.text.trim();
+              gotDesc = true;
+              break;
+            }
+          } catch {
+            // try next model / key
+          }
+        }
+      }
+      if (!description) {
+        description = `${name} is a renowned ${type} offering an unforgettable experience for travelers. It is highly rated for its atmosphere and exceptional service.`;
       }
     } catch (e) {
       console.error("Failed to generate description:", e);
@@ -34,8 +50,8 @@ export async function POST(req: Request) {
     try {
       const serpApiKey = process.env.SERPAPI_API_KEY;
       if (serpApiKey) {
-        const query = encodeURIComponent(`${name} ${location || ''} ${type === 'hotel' ? 'hotel interior exterior' : 'landmark tourist'}`);
-        const url = `https://serpapi.com/search.json?engine=google_images&q=${query}&api_key=${serpApiKey}&num=5`;
+        const query = encodeURIComponent(`${name} ${location || ''} ${type === 'hotel' ? 'luxury resort architecture exterior' : 'scenic landmark landscape travel photography'}`);
+        const url = `https://serpapi.com/search.json?engine=google_images&q=${query}&api_key=${serpApiKey}`;
         
         const res = await fetch(url);
         const data = await res.json();

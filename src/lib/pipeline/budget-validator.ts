@@ -118,7 +118,7 @@ export async function validateBudget(
   // No results warnings
   if (raw.flights.length === 0) {
     warnings.push(
-      "No flight results found. Check that origin/destination IATA codes are valid."
+      "Direct flight schedules could not be confirmed for this route. Consider selecting a nearby international hub or adjusting dates."
     )
   }
   if (raw.hotels.length === 0) {

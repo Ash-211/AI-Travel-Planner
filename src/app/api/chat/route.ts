@@ -4,6 +4,197 @@ import { saveSearch, updateSearchResult } from "@/lib/db/queries"
 import { runTripPlanningOrchestrator } from "@/lib/agents/orchestrator"
 import { assembleItinerary } from "@/lib/pipeline/assemble"
 
+/**
+ * Classify whether a user message is a new trip planning request
+ * or a conversational follow-up question about an existing trip.
+ */
+async function classifyIntent(
+  userMessage: string,
+  previousContext: any | null
+): Promise<"new_trip" | "follow_up"> {
+  // If there's no previous context, it's always a new trip
+  if (!previousContext) return "new_trip"
+
+  // ─── FAST KEYWORD PRE-CLASSIFIER (no API call needed) ───
+  // Catches obviously conversational follow-ups without burning an API call.
+  // Only the LLM can handle ambiguous cases like "what about Paris?" (new trip or follow-up?)
+  const lower = userMessage.toLowerCase().trim()
+  const followUpPatterns = [
+    /^(what|how|tell|show|any|are there|is there|can you|could you|do you|what's|how's|where)/,
+    /\b(nightlife|restaurants?|food|weather|activities|things to do|places to visit|beaches?|temples?|culture|shopping|safety|transport|visa|packing|tips|recommend|suggestion|budget|hotel|flight|cheaper|expensive|luxury|itinerary|schedule|plan)\b/,
+    /\b(more about|more info|tell me|what about the|how about the|what else|anything else)\b/,
+    /\?$/, // ends with a question mark
+  ]
+  const newTripPatterns = [
+    /\b(plan a trip|new trip|i want to go to|take me to|book a trip|let's go to|i'd like to visit)\b/,
+    /\b(fly me to|travel to|trip to)\b.*\b(from)\b/,
+  ]
+  
+  const looksLikeFollowUp = followUpPatterns.some(p => p.test(lower))
+  const looksLikeNewTrip = newTripPatterns.some(p => p.test(lower))
+  
+  // If it clearly looks like a follow-up and NOT a new trip, skip the API call
+  if (looksLikeFollowUp && !looksLikeNewTrip) {
+    console.log(`[classify] Fast pre-classifier: "${userMessage}" → follow_up (keyword match)`)
+    return "follow_up"
+  }
+
+  // ─── LLM CLASSIFIER (for ambiguous cases) ───
+  const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-2.0-flash"]
+  const keys = [process.env.GEMINI_API_KEY, process.env.GEMINI_API_KEY_FALLBACK].filter(Boolean) as string[]
+
+  for (const model of GEMINI_MODELS) {
+    for (const key of keys) {
+      try {
+        const ai = new GoogleGenAI({ apiKey: key })
+        const response = await ai.models.generateContent({
+          model,
+          contents: `You are an intent classifier. The user is in a travel planning chat.
+They previously planned a trip to: ${previousContext.destination?.city || "unknown"}.
+
+Their new message is: "${userMessage}"
+
+Classify this message as EXACTLY one of:
+- "new_trip" — if the user is asking to plan a completely NEW trip to a different destination, or starting fresh
+- "follow_up" — if the user is asking a follow-up question about the EXISTING trip (e.g. nightlife, restaurants, weather, what to wear, tips, recommendations, more details, changes to the current plan)
+
+Reply with ONLY "new_trip" or "follow_up". Nothing else.`,
+          config: {
+            temperature: 0,
+            maxOutputTokens: 10,
+          },
+        })
+
+        const classification = response.text?.trim().toLowerCase()
+        console.log(`[classify] User msg: "${userMessage}" → ${classification} (via ${model})`)
+
+        if (classification?.includes("follow_up")) return "follow_up"
+        return "new_trip"
+      } catch (err: any) {
+        console.warn(`[classify] ${model} with key failed:`, err?.message || err)
+      }
+    }
+  }
+
+  // OpenRouter fallback for classifier
+  try {
+    const openrouterKey = process.env.OPENROUTER_API_KEY
+    if (openrouterKey) {
+      const fallbackResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${openrouterKey}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          model: "openrouter/auto",
+          messages: [
+            { role: "system", content: "You are an intent classifier. The user is in a travel planning chat. They previously planned a trip to: " + (previousContext?.destination?.city || "unknown") + ".\nClassify their new message as EXACTLY one of:\n- 'new_trip'\n- 'follow_up'\nReply with ONLY 'new_trip' or 'follow_up'." },
+            { role: "user", content: userMessage }
+          ]
+        })
+      })
+      const fallbackData = await fallbackResponse.json()
+      const fallbackText = fallbackData.choices?.[0]?.message?.content?.trim().toLowerCase()
+      if (fallbackText?.includes("follow_up")) return "follow_up"
+      return "new_trip"
+    }
+  } catch (fallbackError) {
+    console.error("[classify] OpenRouter classification failed:", fallbackError)
+  }
+
+  return "follow_up"
+}
+
+/**
+ * Handle a conversational follow-up question using the existing trip context.
+ */
+async function handleFollowUp(
+  userMessage: string,
+  previousContext: any,
+  controller: ReadableStreamDefaultController,
+  encoder: TextEncoder
+) {
+  const dest = previousContext.destination?.city || "the destination"
+
+  const systemPrompt = `You are Miles, a friendly and knowledgeable AI travel assistant.
+The user has already planned a trip to ${dest}. Here are the trip details:
+- Destination: ${dest}
+- Origin: ${previousContext.origin?.city || "not specified"}
+- Dates: ${previousContext.departureDate || "not specified"} to ${previousContext.returnDate || "not specified"}
+- Budget: ${previousContext.totalBudget?.currency || "USD"} ${previousContext.totalBudget?.amount || "not specified"}
+- Travelers: ${previousContext.travelers?.adults || 1} adults, ${previousContext.travelers?.children || 0} children
+
+The user is now asking a follow-up question about this trip. Answer their question naturally and helpfully.
+Be conversational, specific to ${dest}, and enthusiastic. Keep your response concise (2-3 paragraphs max).
+Use formatting like bold (**bold**) for key highlights and clean bullet points where appropriate.
+Do NOT re-plan the entire trip. Just answer their specific question.`
+
+  const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-2.0-flash"]
+  const keys = [process.env.GEMINI_API_KEY, process.env.GEMINI_API_KEY_FALLBACK].filter(Boolean) as string[]
+
+  for (const model of GEMINI_MODELS) {
+    for (const key of keys) {
+      try {
+        const ai = new GoogleGenAI({ apiKey: key })
+        const response = await ai.models.generateContentStream({
+          model,
+          contents: userMessage,
+          config: {
+            systemInstruction: systemPrompt,
+            temperature: 0.8,
+          },
+        })
+
+        let hasChunk = false
+        for await (const chunk of response) {
+          const text = chunk.text
+          if (text) {
+            hasChunk = true
+            controller.enqueue(encoder.encode(text))
+          }
+        }
+        if (hasChunk) return; // Success!
+      } catch (err: any) {
+        console.warn(`[followup] ${model} with key failed:`, err?.message || err)
+      }
+    }
+  }
+
+  // Fallback to OpenRouter
+  try {
+    const openrouterKey = process.env.OPENROUTER_API_KEY
+    if (openrouterKey) {
+      const fallbackResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${openrouterKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "openrouter/auto",
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userMessage },
+          ],
+        }),
+      })
+      const fallbackData = await fallbackResponse.json()
+      const fallbackText = fallbackData.choices?.[0]?.message?.content
+      if (fallbackText) {
+        controller.enqueue(encoder.encode(fallbackText))
+        return
+      }
+    }
+  } catch (fallbackError) {
+    console.error("[followup] OpenRouter failed:", fallbackError)
+  }
+
+  controller.enqueue(
+    encoder.encode("Sorry, I'm having trouble answering right now. Could you try asking again in a moment?")
+  )
+}
+
 export async function POST(request: Request) {
   try {
     const body = await request.json()
@@ -18,18 +209,26 @@ export async function POST(request: Request) {
 
     const { userId } = await auth()
     
-    // We create a stream immediately so the user doesn't wait
+    // ─── STEP 0: Classify Intent ───
+    const intentType = await classifyIntent(userMessage || prompt, previousContext)
+    
     const encoder = new TextEncoder()
     const stream = new ReadableStream({
       async start(controller) {
         
+        // ─── FOLLOW-UP PATH ───
+        if (intentType === "follow_up" && previousContext) {
+          await handleFollowUp(userMessage || prompt, previousContext, controller, encoder)
+          controller.close()
+          return
+        }
+
+        // ─── NEW TRIP PATH ───
         let searchId: string | undefined;
         let finalItinerary: any = null;
 
         // 1. Run the Multi-Agent Orchestrator
-        // We pass a callback that streams updates live to the frontend!
         const ctx = await runTripPlanningOrchestrator(prompt, userMessage, previousContext, (update) => {
-          // Stream the update as a specially formatted JSON chunk
           const updateChunk = `__AGENT_UPDATE__${JSON.stringify(update)}__AGENT_UPDATE__\n`
           controller.enqueue(encoder.encode(updateChunk))
         })
@@ -74,43 +273,50 @@ export async function POST(request: Request) {
 
         // 3. Generate the final conversational summary using Gemini (or fallback)
         let fullText = ""
-        try {
-          const geminiKey = process.env.GEMINI_API_KEY
-          if (geminiKey) {
-            const ai = new GoogleGenAI({ apiKey: geminiKey })
-            const summaryPrompt = buildSummaryPrompt(finalItinerary)
-            
-            const response = await ai.models.generateContentStream({
-              model: "gemini-2.5-flash",
-              contents: summaryPrompt,
-              config: {
-                systemInstruction: `You are Miles, a friendly AI travel assistant. 
+        const summaryPrompt = buildSummaryPrompt(finalItinerary)
+        const summaryModels = ["gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-2.0-flash"]
+        const summaryKeys = [process.env.GEMINI_API_KEY, process.env.GEMINI_API_KEY_FALLBACK].filter(Boolean) as string[]
+        let streamSuccess = false
+
+        for (const model of summaryModels) {
+          if (streamSuccess) break
+          for (const key of summaryKeys) {
+            try {
+              const ai = new GoogleGenAI({ apiKey: key })
+              const response = await ai.models.generateContentStream({
+                model,
+                contents: summaryPrompt,
+                config: {
+                  systemInstruction: `You are Miles, a friendly AI travel assistant. 
 ALWAYS start your response with a fun, catchy title for the trip on the first line:
 # TITLE: [Fun Trip Title]
 
 Then leave a blank line and summarize the findings conversationally in 2-3 short paragraphs.
-Be enthusiastic but concise. Do NOT list every option — just highlight the best finds.
+Be enthusiastic but concise. Highlight key finds with formatting like bold (**bold**) and clean bullet points.
 Do NOT include prices or links — the rich cards will show those.`,
-                temperature: 0.7,
-              },
-            })
+                  temperature: 0.7,
+                },
+              })
 
-            for await (const chunk of response) {
-              const text = chunk.text
-              if (text) {
-                fullText += text
-                controller.enqueue(encoder.encode(text))
+              for await (const chunk of response) {
+                const text = chunk.text
+                if (text) {
+                  fullText += text
+                  controller.enqueue(encoder.encode(text))
+                }
               }
+              if (fullText.trim()) {
+                streamSuccess = true
+                break
+              }
+            } catch (streamError: any) {
+              console.warn(`[chat] Summary ${model} with key failed:`, streamError?.message || streamError)
             }
           }
-        } catch (streamError: any) {
-          const msg = streamError?.message || String(streamError)
-          if (msg.includes("429") || msg.includes("RESOURCE_EXHAUSTED")) {
-            console.warn("[chat] Gemini rate limit hit. Falling back to OpenRouter...")
-          } else {
-            console.error("[chat] Stream error:", streamError)
-          }
-          
+        }
+
+        // OpenRouter fallback if all Gemini models failed
+        if (!streamSuccess && !fullText.trim()) {
           try {
             const openrouterKey = process.env.OPENROUTER_API_KEY
             if (openrouterKey) {
@@ -143,6 +349,9 @@ Do NOT include prices or links — the rich cards will show those.`,
         }
 
         // 4. Send the structured data chunk at the very end
+        if (searchId) {
+          finalItinerary.searchId = searchId;
+        }
         const dataChunk = `\n\n__DATA__${JSON.stringify(finalItinerary)}__DATA__`
         controller.enqueue(encoder.encode(dataChunk))
 

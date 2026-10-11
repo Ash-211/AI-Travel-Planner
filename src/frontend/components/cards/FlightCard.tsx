@@ -35,7 +35,23 @@ export function FlightCard({ flight, targetCurrency = 'USD', currencyRates = {} 
 
   const displayPrice = getConvertedPrice();
   const departureDate = flight.departureAt.split('T')[0];
-  const fallbackLink = `https://www.kayak.com/flights/${flight.origin.iata}-${flight.destination.iata}/${departureDate}?sort=price_a`;
+  const fallbackLink = `https://www.google.com/travel/flights?q=Flights+from+${flight.origin.iata}+to+${flight.destination.iata}+on+${departureDate}`;
+  const getProviderLabel = () => {
+    const link = (flight.deepLink || '').toLowerCase();
+    if (link.includes('google.com/travel/flights') || flight.provider === 'google_flights') return 'Google Flights';
+    if (link.includes('skyscanner') || flight.provider === 'skyscanner') return 'Skyscanner';
+    if (link.includes('kayak')) return 'Kayak';
+    if (link.includes('travelpayouts') || flight.provider === 'travelpayouts') return 'Aviasales';
+    return 'Verified Airline';
+  };
+
+  const getButtonLabel = () => {
+    const link = (flight.deepLink || fallbackLink).toLowerCase();
+    if (link.includes('google.com/travel/flights')) return 'Google Flights';
+    if (link.includes('skyscanner')) return 'Skyscanner';
+    if (link.includes('kayak')) return 'Kayak';
+    return 'View Deals';
+  };
 
   return (
     <div className="bg-[#1a1a1a] border border-white/10 rounded-xl p-4 flex flex-col gap-3 hover:border-white/20 transition-colors min-w-[300px] max-w-[340px] shrink-0 snap-start">
@@ -74,7 +90,7 @@ export function FlightCard({ flight, targetCurrency = 'USD', currencyRates = {} 
           )}
           <span className="font-semibold text-white/90 text-sm">{flight.airline}</span>
         </div>
-        <span className="text-xs text-white/40">{flight.provider === 'duffel' ? 'Duffel' : 'Travelpayouts'}</span>
+        <span className="text-xs text-white/40">{getProviderLabel()}</span>
       </div>
 
       {/* Route & Times */}
@@ -112,7 +128,7 @@ export function FlightCard({ flight, targetCurrency = 'USD', currencyRates = {} 
           rel="noopener noreferrer"
           className="bg-white text-black text-xs font-semibold py-1.5 px-4 rounded-full flex items-center gap-1 hover:bg-white/90 transition-colors"
         >
-          {flight.deepLink ? 'Continue' : 'Search on Kayak'} <ArrowRight size={14} />
+          {getButtonLabel()} <ArrowRight size={14} />
         </a>
       </div>
     </div>

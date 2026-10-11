@@ -19,7 +19,7 @@ export const itineraryAgent: Agent = {
 
     onUpdate(createUpdate("itinerary", "started", `📅 Planning your daily itinerary...`))
 
-    const geminiKey = process.env.GEMINI_API_KEY
+    const geminiKey = process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY_FALLBACK
     if (!geminiKey) {
       onUpdate(createUpdate("itinerary", "error", `❌ Missing Gemini API key for itinerary generation`))
       return { success: false, error: "Missing API key" }
@@ -100,7 +100,19 @@ export const itineraryAgent: Agent = {
         })
         rawJson = response.text || "[]";
       } catch (geminiError: any) {
-        console.warn("[itinerary-agent] Gemini generation failed, trying OpenRouter fallback...", geminiError.message);
+        console.warn("[itinerary-agent] Primary Gemini 2.5 failed, trying 3.5-flash-lite...", geminiError.message);
+        try {
+          const fallbackRes = await ai.models.generateContent({
+            model: "gemini-3.5-flash-lite",
+            contents: prompt,
+            config: {
+              responseMimeType: "application/json",
+              temperature: 0.4,
+            }
+          })
+          rawJson = fallbackRes.text || "[]";
+        } catch (subErr: any) {
+          console.warn("[itinerary-agent] Gemini generation failed, trying OpenRouter fallback...", subErr.message);
         const openrouterKey = process.env.OPENROUTER_API_KEY;
         if (!openrouterKey) throw geminiError;
 
@@ -126,6 +138,7 @@ export const itineraryAgent: Agent = {
         // Extract JSON array if OpenRouter wrapped it in markdown
         const jsonMatch = textContent.match(/\[\s*\{[\s\S]*\}\s*\]/);
         rawJson = jsonMatch ? jsonMatch[0] : textContent;
+        }
       }
 
       let dayPlan: DayPlan[] = []

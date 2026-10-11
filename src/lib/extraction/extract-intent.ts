@@ -5,7 +5,9 @@ import {
   type TripRequest,
 } from "@/lib/schemas/trip-request"
 
-const GEMINI_MODELS = ["gemini-3.5-flash", "gemini-2.5-flash", "gemini-2.0-flash"]
+import { lookupIata } from "@/lib/utils/airports"
+
+const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.0-flash"]
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 const OPENROUTER_MODELS = [
   "google/gemini-2.5-flash:free",
@@ -22,10 +24,15 @@ Required fields:
 - departureDate: "YYYY-MM-DD"
 - totalBudget: {amount: number, currency: "INR"|"USD"|"EUR"|etc}
 
+CRITICAL RULES FOR DEFAULTS:
+- If origin is NOT mentioned by the user, default to { "city": "New Delhi", "iataCode": "DEL" } for INR budgets, or { "city": "New York", "iataCode": "JFK" } for USD.
+- If departureDate is NOT mentioned, pick a realistic date 7 to 14 days from today.
+- If totalBudget is NOT mentioned, assume { "amount": 150000, "currency": "INR" }.
+
 CRITICAL RULES FOR IATA CODES:
 - iataCode is MANDATORY for both origin and destination. You MUST always include it.
 - You are an expert in global airport codes. Use your knowledge to determine the correct 3-letter IATA code for ANY city in the world.
-- If a city has multiple airports, use the MAIN international airport (e.g., Tokyo = NRT, London = LHR, New York = JFK, Chicago = ORD, Osaka = KIX, Paris = CDG, Dubai = DXB, Mumbai = BOM, Delhi = DEL, Bangalore = BLR, Goa = GOI).
+- If a city has multiple airports, use the MAIN international airport (e.g., Tokyo = NRT, London = LHR, New York = JFK, Chicago = ORD, Osaka = KIX, Paris = CDG, Dubai = DXB, Mumbai = BOM, Delhi = DEL, Bangalore = BLR, Goa = GOI, Bali = DPS).
 - NEVER guess or make up codes. If you truly cannot determine the code, use the nearest major airport.
 
 CRITICAL RULES FOR DIETARY CONSTRAINTS:
@@ -73,7 +80,19 @@ ONLY change the fields they explicitly ask to change. Retain ALL other fields fr
       const result = await tryGemini(geminiKey, prompt, dynamicSystemPrompt)
       if (result) return result
     } catch (e: any) {
+      console.warn("[extraction] Primary Gemini key failed. Trying fallback key...")
       lastError = e;
+      
+      const geminiFallback = process.env.GEMINI_API_KEY_FALLBACK
+      if (geminiFallback) {
+        try {
+          const fallbackResult = await tryGemini(geminiFallback, prompt, dynamicSystemPrompt)
+          if (fallbackResult) return fallbackResult
+        } catch (fallbackErr: any) {
+          console.warn("[extraction] Fallback Gemini key also failed.")
+          lastError = fallbackErr
+        }
+      }
     }
   }
 
@@ -230,6 +249,51 @@ function parseAndValidate(content: string, source: string): TripRequest {
       console.log(`[extraction] Auto-repaired truncated JSON from ${source}`)
     } catch {
       throw new Error(`[${source}] Failed to parse JSON: ${content.substring(0, 300)}`)
+    }
+  }
+
+  // Sanitize and supply robust defaults for partial/minimal user queries (e.g., just "Bali")
+  if (typeof raw === "object" && raw !== null) {
+    const obj = raw as Record<string, any>
+    
+    // Default currency & budget
+    if (!obj.totalBudget || typeof obj.totalBudget !== "object" || !obj.totalBudget.amount) {
+      obj.totalBudget = { amount: 150000, currency: "INR" }
+    } else if (!obj.totalBudget.currency) {
+      obj.totalBudget.currency = "INR"
+    }
+
+    // Resolve origin IATA code
+    const curr = (obj.totalBudget.currency || "INR").toUpperCase()
+    if (!obj.origin || typeof obj.origin !== "object" || !obj.origin.city) {
+      obj.origin = curr === "INR"
+        ? { city: "New Delhi", iataCode: "DEL" }
+        : curr === "EUR" ? { city: "London", iataCode: "LHR" }
+        : { city: "New York", iataCode: "JFK" }
+    } else {
+      const resolvedIata = lookupIata(obj.origin.iataCode || obj.origin.city)
+      if (resolvedIata) {
+        obj.origin.iataCode = resolvedIata
+      } else if (!obj.origin.iataCode || obj.origin.iataCode.length !== 3) {
+        obj.origin.iataCode = curr === "INR" ? "DEL" : "JFK"
+      }
+    }
+
+    // Resolve destination IATA code
+    if (obj.destination && typeof obj.destination === "object" && obj.destination.city) {
+      const resolvedDest = lookupIata(obj.destination.iataCode || obj.destination.city)
+      if (resolvedDest) {
+        obj.destination.iataCode = resolvedDest
+      } else if (!obj.destination.iataCode || obj.destination.iataCode.length !== 3) {
+        obj.destination.iataCode = "DPS"
+      }
+    }
+
+    // Default departure date if missing
+    if (!obj.departureDate) {
+      const d = new Date()
+      d.setDate(d.getDate() + 7)
+      obj.departureDate = d.toISOString().split("T")[0]
     }
   }
 

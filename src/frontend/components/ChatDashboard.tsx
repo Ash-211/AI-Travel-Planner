@@ -1,16 +1,214 @@
 "use client";
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
-import { Send, Map as MapIcon, PersonStanding, Hotel, Utensils, Navigation, PlaneTakeoff, Search, Bell, ArrowLeft, Bot, User as UserIcon, Wallet, Plus, Minus } from 'lucide-react';
+import { Send, Map as MapIcon, PersonStanding, Hotel, Utensils, Navigation, PlaneTakeoff, Search, Bell, ArrowLeft, User as UserIcon, Wallet, Plus, Minus, ChevronDown, ChevronUp, X } from 'lucide-react';
 import { UserButton } from '@clerk/nextjs';
 import { RichItineraryCards } from './RichItineraryCards';
 import { useMapStore } from '@/frontend/hooks/useMapStore';
 import { PlaceDetailsModal } from './cards/PlaceDetailsModal';
+import { MapToggleButton } from './ui/MapToggleButton';
 
 const MapPanel = dynamic(() => import('./MapPanel'), { ssr: false, loading: () => <div className="w-full h-full bg-[#121212] animate-pulse rounded-2xl"></div> });
+
+function renderInlineMarkdown(text: string): React.ReactNode {
+  // Regex matches:
+  // 1-3: ****bold**** or **bold** (2 to 4 asterisks)
+  // 4-6: *italic* or _italic_
+  // 7-8: [text](url)
+  const regex = /(\*{2,4})([^*]+)(\*{2,4})|(\*|_)([^*_]+)(\*|_)|\[([^\]]+)\]\(([^)]+)\)/g;
+  const parts: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let match;
+
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(text.slice(lastIndex, match.index));
+    }
+
+    if (match[1] && match[2] && match[3]) {
+      // Bold (translates ****bold**** or **bold** to bold)
+      parts.push(
+        <strong key={match.index} className="font-bold text-white tracking-wide">
+          {match[2]}
+        </strong>
+      );
+    } else if (match[4] && match[5]) {
+      // Italic
+      parts.push(
+        <em key={match.index} className="italic text-white/90">
+          {match[5]}
+        </em>
+      );
+    } else if (match[7] && match[8]) {
+      // Link
+      parts.push(
+        <a
+          key={match.index}
+          href={match[8]}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-secondary-container underline underline-offset-2 hover:text-white transition-colors"
+        >
+          {match[7]}
+        </a>
+      );
+    }
+
+    lastIndex = regex.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    parts.push(text.slice(lastIndex));
+  }
+
+  return parts.length > 0 ? parts : text;
+}
+
+function FormattedMessageContent({ text }: { text: string }) {
+  if (!text) return null;
+
+  const lines = text.split('\n');
+
+  return (
+    <div className="space-y-2 text-sm leading-relaxed text-white/90">
+      {lines.map((line, idx) => {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          return <div key={idx} className="h-1.5" />;
+        }
+
+        if (trimmed.startsWith('### ')) {
+          return (
+            <h4 key={idx} className="text-base font-bold text-white mt-3 mb-1">
+              {renderInlineMarkdown(trimmed.replace(/^###\s*/, ''))}
+            </h4>
+          );
+        }
+        if (trimmed.startsWith('## ')) {
+          return (
+            <h3 key={idx} className="text-lg font-bold text-white mt-4 mb-1">
+              {renderInlineMarkdown(trimmed.replace(/^##\s*/, ''))}
+            </h3>
+          );
+        }
+        if (trimmed.startsWith('# ')) {
+          return (
+            <h2 key={idx} className="text-xl font-bold text-white mt-4 mb-2">
+              {renderInlineMarkdown(trimmed.replace(/^#\s*/, ''))}
+            </h2>
+          );
+        }
+
+        if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+          return (
+            <div key={idx} className="flex items-start gap-2 pl-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-secondary-container mt-2 shrink-0 opacity-80" />
+              <span>{renderInlineMarkdown(trimmed.replace(/^[-*]\s*/, ''))}</span>
+            </div>
+          );
+        }
+
+        const numMatch = trimmed.match(/^(\d+)\.\s+(.*)/);
+        if (numMatch) {
+          return (
+            <div key={idx} className="flex items-start gap-2 pl-2">
+              <span className="text-xs font-mono text-secondary-container font-semibold mt-0.5 shrink-0">
+                {numMatch[1]}.
+              </span>
+              <span>{renderInlineMarkdown(numMatch[2])}</span>
+            </div>
+          );
+        }
+
+        return <p key={idx}>{renderInlineMarkdown(line)}</p>;
+      })}
+    </div>
+  );
+}
+
+function AgentWorkflowSteps({ updates, isStreaming }: { updates: {agent: string, status: string, message: string, timestamp: number}[], isStreaming?: boolean }) {
+  const [isExpanded, setIsExpanded] = useState(true);
+
+  if (!updates || updates.length === 0) {
+    if (!isStreaming) return null;
+    return (
+      <div className="bg-white/[0.03] border border-white/[0.08] rounded-xl p-3 mb-3 backdrop-blur-sm">
+        <div className="flex items-center gap-2.5">
+          <div className="relative flex h-2.5 w-2.5 shrink-0 items-center justify-center">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-secondary-container opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-secondary-container"></span>
+          </div>
+          <span className="text-xs text-white/70 animate-pulse font-medium">
+            Analyzing your travel route & preferences...
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  const allDone = updates.length > 0 && updates.every(u => u.status === 'done');
+
+  return (
+    <div className="bg-white/[0.03] border border-white/[0.08] rounded-xl overflow-hidden mb-3 backdrop-blur-sm transition-all duration-200">
+      <div 
+        onClick={() => setIsExpanded(!isExpanded)}
+        className="px-3 py-2 flex items-center justify-between cursor-pointer hover:bg-white/[0.02] border-b border-white/[0.06] select-none"
+      >
+        <div className="flex items-center gap-2">
+          {allDone ? (
+            <div className="w-3.5 h-3.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 text-[9px] shrink-0">
+              ✓
+            </div>
+          ) : (
+            <div className="relative flex h-2.5 w-2.5 shrink-0 items-center justify-center">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-secondary-container opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-secondary-container"></span>
+            </div>
+          )}
+          <span className="text-[11px] font-semibold tracking-wider text-white/60 uppercase">
+            Trip Sourcing Workflow ({updates.length} step{updates.length > 1 ? 's' : ''})
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5 text-white/40 hover:text-white/70">
+          <span className="text-[10px]">{isExpanded ? 'Hide' : 'Details'}</span>
+          {isExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+        </div>
+      </div>
+
+      {isExpanded && (
+        <div className="p-3 space-y-2.5 animate-fade-in">
+          {updates.map((update, idx) => (
+            <div key={idx} className="flex items-start gap-2.5 text-xs">
+              {update.status === 'started' ? (
+                <div className="relative flex h-3 w-3 shrink-0 items-center justify-center mt-0.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-secondary-container opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-secondary-container"></span>
+                </div>
+              ) : update.status === 'done' ? (
+                <div className="w-3.5 h-3.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0 mt-0.5">
+                  <svg className="w-2.5 h-2.5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
+                </div>
+              ) : (
+                <div className="w-3.5 h-3.5 rounded-full bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0 mt-0.5">
+                  <span className="text-amber-400 text-[10px] font-bold">!</span>
+                </div>
+              )}
+              <span className={update.status === 'started' ? 'text-white/90 font-medium' : update.status === 'done' ? 'text-white/50' : 'text-amber-300/70'}>
+                {update.message}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function ChatDashboard() {
   const [agentUpdates, setAgentUpdates] = useState<{agent: string, status: string, message: string, timestamp: number}[]>([]);
@@ -31,6 +229,7 @@ export function ChatDashboard() {
   const [travelBudget, setTravelBudget] = useState(2500);
   const [isBudgetExpanded, setIsBudgetExpanded] = useState(false);
   const [showSetupModal, setShowSetupModal] = useState(true);
+  const [showMobileMap, setShowMobileMap] = useState(false);
   const [tripTitle, setTripTitle] = useState('New Adventure');
   const [originCity, setOriginCity] = useState('');
   const [startDate, setStartDate] = useState('');
@@ -41,6 +240,16 @@ export function ChatDashboard() {
 
   const searchParams = useSearchParams();
   const searchId = searchParams.get('id');
+
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowSetupModal(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   React.useEffect(() => {
     if (searchId) {
@@ -63,6 +272,28 @@ export function ChatDashboard() {
             setTripTitle(savedTitle);
             setShowSetupModal(false);
 
+            // SYNC STATE VARS SO FOLLOW UPS DON'T RESET BUDGET TO 5000
+            const req = resultSummary.request;
+            if (req) {
+              if (req.totalBudget) {
+                setOverallBudget(req.totalBudget.amount);
+                setCurrency(req.totalBudget.currency);
+                setCurrencySymbol(req.totalBudget.currency === 'USD' ? '$' : req.totalBudget.currency === 'EUR' ? '€' : '₹');
+              }
+              if (req.subBudgets && (req.subBudgets.hotels || req.subBudgets.flights)) {
+                setIsSeparateBudget(true);
+                if (req.subBudgets.hotels) setHotelBudget(req.subBudgets.hotels);
+                if (req.subBudgets.flights) setTravelBudget(req.subBudgets.flights);
+              }
+              if (req.departureDate) setStartDate(req.departureDate);
+              if (req.returnDate) setEndDate(req.returnDate);
+              if (req.origin?.city) setOriginCity(req.origin.city);
+              if (req.roomConfig) {
+                setAdults(req.roomConfig.adults || 1);
+                setChildrenCount(req.roomConfig.children || 0);
+              }
+            }
+
             setMessages([
               {
                 id: 1,
@@ -79,7 +310,7 @@ export function ChatDashboard() {
                 role: 'assistant',
                 content: (
                   <div className="flex flex-col gap-4">
-                    <p className="whitespace-pre-wrap leading-relaxed">{savedContent}</p>
+                    <FormattedMessageContent text={savedContent} />
                     <RichItineraryCards data={resultSummary} />
                   </div>
                 ),
@@ -105,13 +336,25 @@ export function ChatDashboard() {
     if (!inputValue.trim() || isLoading) return;
 
     const userText = inputValue;
-    const newMessages = [...messages, { id: Date.now(), role: 'user', content: userText }];
-    setMessages(newMessages);
+    const userMsgId = Date.now();
+    const assistantMsgId = userMsgId + 1;
+
+    // Immediately push BOTH user message AND assistant message so there is strictly ONE bubble for Miles
+    setMessages(prev => [
+      ...prev,
+      { id: userMsgId, role: 'user', content: userText },
+      { 
+        id: assistantMsgId, 
+        role: 'assistant', 
+        content: '', 
+        streamingText: '', 
+        agentUpdates: [], 
+        isStreaming: true 
+      }
+    ]);
     setInputValue('');
     setIsLoading(true);
     setAgentUpdates([]);
-
-    let assistantMsgId = Date.now() + 1;
 
     try {
       // Append budget to the prompt so the LLM extracts it correctly
@@ -145,20 +388,10 @@ export function ChatDashboard() {
 
       const decoder = new TextDecoder();
       let fullText = '';
-      let hasStartedStreaming = false;
 
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
-
-        if (!hasStartedStreaming) {
-          hasStartedStreaming = true;
-          setIsLoading(false); // remove the 3 dots
-          setMessages(prev => [
-            ...prev,
-            { id: assistantMsgId, role: 'assistant', content: '', streamingText: '' }
-          ]);
-        }
 
         const chunk = decoder.decode(value, { stream: true });
         fullText += chunk;
@@ -170,10 +403,22 @@ export function ChatDashboard() {
           try {
             const update = JSON.parse(match[1]);
             setAgentUpdates(prev => {
-              // Replace existing update for the same agent if it's there
               const filtered = prev.filter(u => u.agent !== update.agent);
               return [...filtered, update].sort((a, b) => a.timestamp - b.timestamp);
             });
+            setMessages(prev =>
+              prev.map(m =>
+                m.id === assistantMsgId
+                  ? {
+                      ...m,
+                      agentUpdates: [
+                        ...(m.agentUpdates || []).filter((u: any) => u.agent !== update.agent),
+                        update
+                      ].sort((a: any, b: any) => a.timestamp - b.timestamp)
+                    }
+                  : m
+              )
+            );
           } catch(e) {}
         }
         fullText = fullText.replace(/__AGENT_UPDATE__[\s\S]*?__AGENT_UPDATE__\n?/g, '');
@@ -190,8 +435,6 @@ export function ChatDashboard() {
         // Check if we've received the data delimiter
         const dataMatch = fullText.match(/__DATA__([\s\S]+)__DATA__/);
         if (dataMatch) {
-          // Extract the text portion (before __DATA__)
-          const textPart = fullText.split('__DATA__')[0].trim();
           const jsonPart = dataMatch[1];
 
           try {
@@ -199,8 +442,19 @@ export function ChatDashboard() {
 
             // Update map store
             setMapData(data.hotels || [], data.venues || []);
+            
+            // If the backend created a new search DB record, update URL
+            if (data.searchId) {
+              const currentUrl = new URL(window.location.href);
+              if (!currentUrl.searchParams.has('id')) {
+                currentUrl.searchParams.set('id', data.searchId);
+                window.history.pushState({}, '', currentUrl.toString());
+              }
+            }
 
-            // Finalize the message with both text and rich cards
+            const finalSummaryText = displayFullText.split('__DATA__')[0].trim();
+
+            // Finalize the message with both formatted text and rich cards
             setMessages(prev =>
               prev.map(m =>
                 m.id === assistantMsgId
@@ -208,11 +462,13 @@ export function ChatDashboard() {
                       ...m,
                       content: (
                         <div className="flex flex-col gap-4">
-                          <p className="whitespace-pre-wrap leading-relaxed">{displayFullText.split('__DATA__')[0].trim()}</p>
+                          <FormattedMessageContent text={finalSummaryText} />
                           <RichItineraryCards data={data} />
                         </div>
                       ),
+                      data: data, // attach data so follow-ups can read previousContext
                       streamingText: undefined,
+                      isStreaming: false,
                     }
                   : m
               )
@@ -226,21 +482,42 @@ export function ChatDashboard() {
           setMessages(prev =>
             prev.map(m =>
               m.id === assistantMsgId
-                ? { ...m, streamingText: displayFullText }
+                ? { ...m, streamingText: displayFullText, isStreaming: true }
                 : m
             )
           );
         }
       }
+
+      // If the stream finished and we never found __DATA__, it was a follow-up!
+      if (!fullText.includes('__DATA__')) {
+        const finalText = fullText.trim();
+        setMessages(prev =>
+          prev.map(m =>
+            m.id === assistantMsgId
+              ? {
+                  ...m,
+                  content: <FormattedMessageContent text={finalText || "Sorry, I'm having trouble answering right now. Could you try again?"} />,
+                  streamingText: undefined,
+                  isStreaming: false,
+                }
+              : m
+          )
+        );
+      }
     } catch (error: any) {
-      setMessages(prev => [
-        ...prev.filter(m => m.id !== assistantMsgId),
-        {
-          id: Date.now(),
-          role: 'assistant',
-          content: `Oops! An error occurred: ${error.message}. Please try again.`,
-        },
-      ]);
+      setMessages(prev =>
+        prev.map(m =>
+          m.id === assistantMsgId
+            ? {
+                ...m,
+                content: <FormattedMessageContent text={`Oops! An error occurred: ${error.message}. Please try again.`} />,
+                streamingText: undefined,
+                isStreaming: false,
+              }
+            : m
+        )
+      );
     } finally {
       setIsLoading(false);
     }
@@ -250,11 +527,29 @@ export function ChatDashboard() {
     <div className="bg-[#121212] text-white min-h-screen overflow-hidden flex flex-col font-sans antialiased">
       {/* Trip Setup Modal */}
       {showSetupModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-[#1a1a1a] border border-white/10 rounded-2xl p-6 w-full max-w-md shadow-2xl animate-fade-in flex flex-col gap-6">
-            <h2 className="text-xl font-bold text-white flex items-center gap-2">
-              <PlaneTakeoff className="text-secondary-container" /> New Trip Setup
-            </h2>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          {/* Backdrop (clicking outside closes the modal) */}
+          <div 
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity cursor-pointer"
+            onClick={() => setShowSetupModal(false)}
+          />
+
+          {/* Modal Container */}
+          <div className="relative z-10 bg-[#1a1a1a] border border-white/10 rounded-2xl p-6 w-full max-w-md shadow-2xl animate-fade-in flex flex-col gap-6">
+            <div className="flex items-center justify-between pb-1">
+              <h2 className="text-xl font-bold text-white flex items-center gap-2">
+                <PlaneTakeoff className="text-secondary-container" /> New Trip Setup
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowSetupModal(false)}
+                className="text-white/40 hover:text-white hover:bg-white/10 p-2 rounded-full transition-colors cursor-pointer"
+                title="Close"
+                aria-label="Close setup modal"
+              >
+                <X size={20} />
+              </button>
+            </div>
             
             <div className="space-y-4">
               <div className="flex flex-col gap-1.5">
@@ -377,13 +672,23 @@ export function ChatDashboard() {
               </div>
             </div>
 
-            <button 
-              onClick={() => setShowSetupModal(false)}
-              disabled={!originCity.trim()}
-              className="w-full bg-secondary-container hover:bg-secondary-container/90 text-black font-bold py-3 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Start Planning
-            </button>
+            <div className="flex gap-3">
+              <button 
+                type="button"
+                onClick={() => setShowSetupModal(false)}
+                className="flex-1 bg-white/5 hover:bg-white/10 text-white/80 hover:text-white font-medium py-3 rounded-xl transition-all border border-white/10 cursor-pointer"
+              >
+                Close
+              </button>
+              <button 
+                type="button"
+                onClick={() => setShowSetupModal(false)}
+                disabled={!originCity.trim()}
+                className="flex-[2] bg-secondary-container hover:bg-secondary-container/90 text-black font-bold py-3 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              >
+                Start Planning
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -442,13 +747,22 @@ export function ChatDashboard() {
                   </p>
                 </div>
               </div>
-              <button 
-                onClick={() => setIsBudgetExpanded(!isBudgetExpanded)}
-                className={`p-1.5 rounded-lg transition-colors ${isBudgetExpanded ? 'bg-secondary-container/20 text-secondary-container' : 'bg-white/5 hover:bg-white/10 text-white/70'}`}
-                title="Budget Settings"
-              >
-                <Wallet size={16} />
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button 
+                  onClick={() => setShowSetupModal(true)}
+                  className="p-1.5 rounded-lg transition-colors bg-white/5 hover:bg-white/10 text-white/70 hover:text-white"
+                  title="Trip Setup"
+                >
+                  <PlaneTakeoff size={16} />
+                </button>
+                <button 
+                  onClick={() => setIsBudgetExpanded(!isBudgetExpanded)}
+                  className={`p-1.5 rounded-lg transition-colors ${isBudgetExpanded ? 'bg-secondary-container/20 text-secondary-container' : 'bg-white/5 hover:bg-white/10 text-white/70'}`}
+                  title="Budget Settings"
+                >
+                  <Wallet size={16} />
+                </button>
+              </div>
             </div>
             
             {isBudgetExpanded && (
@@ -587,63 +901,41 @@ export function ChatDashboard() {
                       : 'bg-transparent text-white/90 border border-white/5 rounded-tl-sm w-full'
                   }`}
                 >
-                  <div className={`flex items-center gap-2 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
-                    <div className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${msg.role === 'user' ? 'bg-white/20' : 'bg-secondary-container/20 text-secondary-container'}`}>
-                      {msg.role === 'user' ? <UserIcon size={12} /> : <Bot size={12} />}
+                  <div className={`flex items-center gap-2.5 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 overflow-hidden ring-1 ring-white/10 ${msg.role === 'user' ? 'bg-white/20' : 'bg-[#e2a871]/20 shadow-sm'}`}>
+                      {msg.role === 'user' 
+                        ? <UserIcon size={14} className="text-white" />
+                        : <Image src="/mascot.png" alt="Miles" width={32} height={32} unoptimized priority className="w-full h-full object-cover" />
+                      }
                     </div>
                     <span className="text-xs font-semibold text-white/50">{msg.role === 'user' ? 'You' : 'Miles'}</span>
                   </div>
+
                   <div className="text-sm leading-relaxed">
-                    {msg.streamingText !== undefined ? (
-                      <p className="whitespace-pre-wrap">{msg.streamingText}<span className="inline-block w-1.5 h-4 bg-secondary-container animate-pulse ml-0.5 align-middle" /></p>
+                    {msg.role === 'assistant' && (
+                      <AgentWorkflowSteps updates={msg.agentUpdates || []} isStreaming={msg.isStreaming} />
+                    )}
+
+                    {msg.streamingText ? (
+                      <div>
+                        <FormattedMessageContent text={msg.streamingText} />
+                        <span className="inline-block w-1.5 h-4 bg-secondary-container animate-pulse ml-0.5 align-middle" />
+                      </div>
                     ) : (
-                      msg.content
+                      msg.content ? (
+                        <div>
+                          {typeof msg.content === 'string' ? (
+                            <FormattedMessageContent text={msg.content} />
+                          ) : (
+                            msg.content
+                          )}
+                        </div>
+                      ) : null
                     )}
                   </div>
                 </div>
               </div>
             ))}
-            
-            {/* Progress Tracker (shows while loading OR if updates exist and streaming) */}
-            {(isLoading || (agentUpdates.length > 0 && messages[messages.length - 1]?.streamingText !== undefined)) && (
-              <div className="flex w-full justify-start animate-fade-in-up">
-                <div className="w-full rounded-2xl p-4 shadow-sm bg-transparent text-white/90 border border-white/5 rounded-tl-sm flex flex-col gap-4">
-                  <div className="flex items-center gap-2">
-                    <div className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 bg-secondary-container/20 text-secondary-container">
-                      <Bot size={12} />
-                    </div>
-                    <span className="text-xs font-semibold text-white/50 flex items-center gap-2">
-                      Miles <span className="text-secondary-container/70 font-mono tracking-wider text-[10px]">PLANNING...</span>
-                    </span>
-                  </div>
-                  
-                  <div className="space-y-3 pl-8">
-                    {agentUpdates.map((update, idx) => (
-                      <div key={idx} className="flex items-center gap-3 text-sm">
-                        {update.status === 'started' ? (
-                          <div className="w-3 h-3 border-2 border-secondary-container border-t-transparent rounded-full animate-spin shrink-0" />
-                        ) : update.status === 'done' ? (
-                          <div className="text-green-400 shrink-0 text-xs">✓</div>
-                        ) : (
-                          <div className="text-red-400 shrink-0 text-xs">✗</div>
-                        )}
-                        <span className={update.status === 'started' ? 'text-white/80' : 'text-white/40'}>
-                          {update.message}
-                        </span>
-                      </div>
-                    ))}
-                    
-                    {isLoading && agentUpdates.length === 0 && (
-                      <div className="flex items-center gap-1.5 h-5">
-                        <div className="w-1.5 h-1.5 bg-secondary-container rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-                        <div className="w-1.5 h-1.5 bg-secondary-container rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
-                        <div className="w-1.5 h-1.5 bg-secondary-container rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
 
           <div className="p-4 bg-[#1a1a1a] border-t border-white/10 z-10">
@@ -667,10 +959,21 @@ export function ChatDashboard() {
         </section>
 
         {/* Right Pane: Interactive Map */}
-        <section className="hidden md:block w-[55%] lg:w-[60%] h-[calc(100vh-100px)] relative bg-[#121212] rounded-2xl mt-4">
+        <section 
+          className={`
+            fixed inset-0 z-40 bg-[#121212] transition-all duration-700 ease-[cubic-bezier(0.25,1,0.5,1)]
+            md:static md:block md:w-[55%] lg:w-[60%] md:h-[calc(100vh-100px)] md:mt-4 md:rounded-2xl
+            ${showMobileMap ? 'max-md:clip-path-spill-open' : 'max-md:clip-path-spill-closed'}
+          `}
+        >
           <MapPanel />
         </section>
       </main>
+
+      {/* Mobile Map Toggle Button */}
+      <div className="md:hidden">
+        <MapToggleButton showMap={showMobileMap} onClick={() => setShowMobileMap(!showMobileMap)} />
+      </div>
 
       {/* BottomNavBar (Mobile) */}
       <nav className="fixed bottom-0 left-0 w-full flex justify-around items-center px-4 py-3 md:hidden bg-[#121212]/90 backdrop-blur-lg shadow-[0px_-4px_16px_rgba(0,0,0,0.5)] border-t border-white/10 z-50">

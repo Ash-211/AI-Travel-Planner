@@ -1,8 +1,8 @@
 import type { TripRequest } from "@/lib/schemas/trip-request"
 import type { NormalizedFlight } from "@/lib/schemas/flight"
 
-const TOKEN = process.env.TRAVELPAYOUTS_API_TOKEN
-const MARKER = process.env.TRAVELPAYOUTS_MARKER
+function getToken() { return process.env.TRAVELPAYOUTS_API_TOKEN }
+function getMarker() { return process.env.TRAVELPAYOUTS_MARKER }
 const PRICES_URL = "https://api.travelpayouts.com/aviasales/v3/prices_for_dates"
 
 /**
@@ -42,7 +42,8 @@ const AIRLINE_NAMES: Record<string, string> = {
 export async function searchFlightsTravelpayouts(
   req: TripRequest
 ): Promise<NormalizedFlight[]> {
-  if (!TOKEN) {
+  const token = getToken()
+  if (!token) {
     console.warn(
       "[travelpayouts] No TRAVELPAYOUTS_API_TOKEN — skipping flight search"
     )
@@ -64,14 +65,20 @@ export async function searchFlightsTravelpayouts(
     url.searchParams.set("origin", originIata)
     url.searchParams.set("destination", destIata)
     url.searchParams.set("departure_at", req.departureDate)
-    if (req.returnDate) {
-      url.searchParams.set("return_at", req.returnDate)
+    // Only include return_at if within Travelpayouts' supported 1-28 day limit
+    if (req.returnDate && req.departureDate) {
+      const depTime = new Date(req.departureDate).getTime()
+      const retTime = new Date(req.returnDate).getTime()
+      const diffDays = Math.round((retTime - depTime) / (1000 * 60 * 60 * 24))
+      if (diffDays > 0 && diffDays <= 28) {
+        url.searchParams.set("return_at", req.returnDate)
+      }
     }
     url.searchParams.set("sorting", "price")
     url.searchParams.set("direct", "false") // include connecting flights
     url.searchParams.set("limit", "30")
     url.searchParams.set("currency", req.totalBudget.currency.toLowerCase())
-    url.searchParams.set("token", TOKEN)
+    url.searchParams.set("token", token)
 
     console.log(
       `[travelpayouts] Searching flights: ${originIata} → ${destIata} on ${req.departureDate}`
@@ -175,8 +182,9 @@ function buildSearchUrl(
 
   searchPath += String(passengers)
 
+  const marker = getMarker()
   const baseUrl = `https://www.aviasales.com/search/${searchPath}`
-  return MARKER ? `${baseUrl}?marker=${MARKER}` : baseUrl
+  return marker ? `${baseUrl}?marker=${marker}` : baseUrl
 }
 
 /**
@@ -187,8 +195,10 @@ export async function generateDeepLinks(
   urls: string[]
 ): Promise<Map<string, string>> {
   const result = new Map<string, string>()
+  const marker = getMarker()
+  const token = getToken()
 
-  if (!MARKER || !TOKEN) {
+  if (!marker || !token) {
     console.warn(
       "[travelpayouts] No TRAVELPAYOUTS_MARKER or TOKEN — skipping deep-links"
     )
@@ -204,11 +214,11 @@ export async function generateDeepLinks(
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: TOKEN,
+          Authorization: token,
         },
         body: JSON.stringify({
-          marker: parseInt(MARKER, 10),
-          trs: parseInt(MARKER, 10),
+          marker: parseInt(marker, 10),
+          trs: parseInt(marker, 10),
           shorten: true,
           links: urls.map((url, i) => ({
             url,

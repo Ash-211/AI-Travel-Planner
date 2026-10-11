@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Calendar, CircleDollarSign, Plus, Tag as TagIcon, PlaneTakeoff, Loader2, Trash2 } from 'lucide-react';
 import { UserButton } from '@clerk/nextjs';
+import { getCuratedScenicDestinationImage } from '@/lib/utils/destination-images';
 
 export function Dashboard() {
   const [dbSearches, setDbSearches] = useState<any[]>([]);
@@ -12,9 +13,35 @@ export function Dashboard() {
   useEffect(() => {
     fetch('/api/searches')
       .then(res => res.json())
-      .then(data => {
+      .then(async data => {
         if (data.searches) {
-          setDbSearches(data.searches);
+          // Fetch authentic scenic landmark & landscape photography for each destination
+          const searchesWithImages = await Promise.all(data.searches.map(async (search: any) => {
+            const summary = search.resultSummary || {};
+            const dest = summary.destination || search.prompt || 'UNKNOWN';
+            
+            // 1. Instant curated scenic landmark photo (Eiffel Tower, Colosseum, Christ the Redeemer, Ajanta caves, etc.)
+            let img = getCuratedScenicDestinationImage(dest);
+
+            // 2. Query dynamic destination image API if needed
+            if (dest && dest !== 'UNKNOWN') {
+              try {
+                const res = await fetch(`/api/destination-image?city=${encodeURIComponent(dest)}`);
+                if (res.ok) {
+                  const imgData = await res.json();
+                  if (imgData.imageUrl) {
+                    img = imgData.imageUrl;
+                  }
+                }
+              } catch (e) {
+                // Keep the curated scenic image
+              }
+            }
+            
+            return { ...search, dynamicImage: img };
+          }));
+          
+          setDbSearches(searchesWithImages);
         }
         setLoading(false);
       })
@@ -38,26 +65,16 @@ export function Dashboard() {
     }
   };
 
-  const defaultImage = "https://images.unsplash.com/photo-1499856871958-5b9627545d1a?w=800&q=80";
-  
   const mapSearchToCard = (search: any, index: number) => {
     const summary = search.resultSummary || {};
     const dest = summary.destination || 'UNKNOWN';
     const date = summary.startDate || new Date(search.createdAt).toLocaleDateString();
-    const budgetStr = summary.totalBudget 
-      ? `${summary.totalBudget.currency} ${Math.round(summary.totalBudget.amount).toLocaleString()}`
+    const budgetObj = summary.budget?.totalBudget || summary.totalBudget;
+    const budgetStr = budgetObj
+      ? `${budgetObj.currency} ${Math.round(budgetObj.amount).toLocaleString()}`
       : 'N/A';
-    
-    // Try to find a dynamic image from venues or hotels
-    let dynamicImage = defaultImage;
-    if (summary.venues && summary.venues.length > 0) {
-      const venueWithImg = summary.venues.find((v: any) => v.thumbnailUrl);
-      if (venueWithImg) dynamicImage = venueWithImg.thumbnailUrl;
-    }
-    if (dynamicImage === defaultImage && summary.hotels && summary.hotels.length > 0) {
-      const hotelWithImg = summary.hotels.find((h: any) => h.thumbnailUrl);
-      if (hotelWithImg) dynamicImage = hotelWithImg.thumbnailUrl;
-    }
+      
+    const dynamicImage = search.dynamicImage || getCuratedScenicDestinationImage(dest);
     
     // Assign a rotation based on index
     const rotations = ['-rotate-2', 'rotate-2', '-rotate-1', 'rotate-3'];
@@ -137,7 +154,15 @@ export function Dashboard() {
                     </button>
 
                     <div className="w-full aspect-[4/3] rounded overflow-hidden mb-4 border border-[#e0cfbb] relative group-hover:shadow-inner transition-all">
-                      <img src={trip.image} alt={trip.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
+                      <img 
+                        src={trip.image} 
+                        alt={trip.name} 
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                        onError={(e) => {
+                          const target = e.target as HTMLImageElement;
+                          target.src = getCuratedScenicDestinationImage(trip.name);
+                        }} 
+                      />
                     </div>
                     
                     <div className="flex justify-between items-end mb-1">

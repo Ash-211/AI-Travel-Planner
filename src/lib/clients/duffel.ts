@@ -2,12 +2,11 @@ import { Duffel } from "@duffel/api"
 import type { TripRequest } from "@/lib/schemas/trip-request"
 import type { NormalizedFlight } from "@/lib/schemas/flight"
 
-const token = process.env.DUFFEL_ACCESS_TOKEN
-
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let duffelClient: any = null
 
 function getClient() {
+  const token = process.env.DUFFEL_ACCESS_TOKEN
   if (!token) {
     throw new Error("[duffel] DUFFEL_ACCESS_TOKEN not set")
   }
@@ -49,12 +48,25 @@ function calcDuration(departure: string, arrival: string): number {
 export async function searchFlights(
   req: TripRequest
 ): Promise<NormalizedFlight[]> {
-  if (!token) {
+  if (!process.env.DUFFEL_ACCESS_TOKEN) {
     console.warn("[duffel] No DUFFEL_ACCESS_TOKEN — returning empty results")
     return []
   }
 
   const duffel = getClient()
+
+  // Duffel strictly requires departure_date to be strictly in the future (after today)
+  const tomorrow = new Date()
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  const tomorrowStr = tomorrow.toISOString().split("T")[0]
+
+  const safeDepDate = req.departureDate <= tomorrowStr ? tomorrowStr : req.departureDate
+  let safeRetDate = req.returnDate
+  if (safeRetDate && safeRetDate <= safeDepDate) {
+    const retD = new Date(safeDepDate)
+    retD.setDate(retD.getDate() + 3)
+    safeRetDate = retD.toISOString().split("T")[0]
+  }
 
   // Build slices (outbound + optional return)
   const slices: Array<{
@@ -65,15 +77,15 @@ export async function searchFlights(
     {
       origin: req.origin.iataCode || req.origin.city,
       destination: req.destination.iataCode || req.destination.city,
-      departure_date: req.departureDate,
+      departure_date: safeDepDate,
     },
   ]
 
-  if (req.returnDate) {
+  if (safeRetDate) {
     slices.push({
       origin: req.destination.iataCode || req.destination.city,
       destination: req.origin.iataCode || req.origin.city,
-      departure_date: req.returnDate,
+      departure_date: safeRetDate,
     })
   }
 
