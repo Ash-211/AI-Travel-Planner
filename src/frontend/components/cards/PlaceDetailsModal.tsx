@@ -41,14 +41,12 @@ export function PlaceDetailsModal() {
   const isHotel = selectedPlace.type === 'hotel';
   const data = selectedPlace.data as any;
 
-  // Generate 4 mock images for the gallery based on the place name
-  const cleanName = data.name.split(' ')[0].replace(/[^a-zA-Z]/g, '') || 'travel';
-  // Dynamic gallery with fallbacks using curated aesthetic travel photography
+  // Dynamic gallery — the API now returns hotel-specific images for hotels, scenic images for venues
   const fallbackAestheticLandmark = 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=800&q=80';
   const fallbackAestheticHotel = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80';
 
   let gallery = details?.images && details.images.length >= 4 
-    ? details.images 
+    ? details.images.slice(0, 6)
     : [
         data.thumbnailUrl || (isHotel ? fallbackAestheticHotel : fallbackAestheticLandmark),
         isHotel ? 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=800&q=80' : 'https://images.unsplash.com/photo-1552832230-c0197dd311b5?auto=format&fit=crop&w=800&q=80',

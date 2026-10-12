@@ -46,18 +46,36 @@ export async function POST(req: Request) {
       description = `${name} is a renowned ${type} offering an unforgettable experience for travelers. It is highly rated for its atmosphere and exceptional service.`;
     }
 
-    // 2. Fetch real images using SerpApi
+    // 2. Fetch real images using SerpApi — separate logic for hotels vs venues
     try {
       const serpApiKey = process.env.SERPAPI_API_KEY;
       if (serpApiKey) {
-        const query = encodeURIComponent(`${name} ${location || ''} ${type === 'hotel' ? 'luxury resort architecture exterior' : 'scenic landmark landscape travel photography'}`);
+        // Hotels: search for the actual property photos (exterior, lobby, rooms)
+        // Venues: search for scenic landmark / travel photography
+        const query = type === 'hotel'
+          ? encodeURIComponent(`"${name}" hotel ${location || ''} exterior lobby rooms`)
+          : encodeURIComponent(`${name} ${location || ''} scenic landmark landscape travel photography`);
         const url = `https://serpapi.com/search.json?engine=google_images&q=${query}&api_key=${serpApiKey}`;
         
         const res = await fetch(url);
         const data = await res.json();
         
         if (data.images_results && data.images_results.length > 0) {
-          images = data.images_results.slice(0, 4).map((img: any) => img.original);
+          // For hotels: filter out generic scenic/landscape images, prefer actual hotel photos
+          const filtered = type === 'hotel'
+            ? data.images_results.filter((img: any) => {
+                const src = (img.original || '').toLowerCase();
+                const title = (img.title || '').toLowerCase();
+                // Reject images that are clearly scenic landscapes, not hotel photos
+                const isScenic = /landscape|landmark|skyline|aerial.view|panoram/i.test(title) && !/hotel|resort|room|suite|lobby/i.test(title);
+                // Reject SVGs and tiny thumbnails
+                const isBadFormat = src.endsWith('.svg') || src.includes('coat_of_arms') || src.includes('flag_of');
+                return !isScenic && !isBadFormat;
+              })
+            : data.images_results;
+          
+          const results = filtered.length >= 4 ? filtered : data.images_results;
+          images = results.slice(0, 6).map((img: any) => img.original);
         }
       }
     } catch (e) {

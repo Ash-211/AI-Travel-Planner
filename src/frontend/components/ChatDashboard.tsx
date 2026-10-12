@@ -962,8 +962,8 @@ export function ChatDashboard() {
         <section 
           className={`
             fixed inset-0 z-40 bg-[#121212] transition-all duration-700 ease-[cubic-bezier(0.25,1,0.5,1)]
-            md:static md:block md:w-[55%] lg:w-[60%] md:h-[calc(100vh-100px)] md:mt-4 md:rounded-2xl
-            ${showMobileMap ? 'max-md:clip-path-spill-open' : 'max-md:clip-path-spill-closed'}
+            md:static md:block md:w-[55%] lg:w-[60%] md:h-[calc(100vh-100px)] md:mt-4 md:rounded-2xl md:pointer-events-auto
+            ${showMobileMap ? 'max-md:clip-path-spill-open max-md:pointer-events-auto' : 'max-md:clip-path-spill-closed max-md:pointer-events-none'}
           `}
         >
           <MapPanel />
