@@ -314,6 +314,7 @@ export function ChatDashboard() {
                     <RichItineraryCards data={resultSummary} />
                   </div>
                 ),
+                rawText: savedContent,
                 data: resultSummary
               }
             ]);
@@ -369,12 +370,33 @@ export function ChatDashboard() {
       const fullPrompt = userText + setupPrompt + budgetPrompt;
 
       const lastDataMessage = messages.slice().reverse().find(m => m.role === 'assistant' && m.data);
-      const previousContext = lastDataMessage?.data?.request || null;
+      // Send the full data object so the backend can distill hotels, venues, dayPlan, and request details
+      const previousContext = lastDataMessage?.data || null;
+
+      // Extract sliding window of last 6 text messages for conversational continuity
+      const recentChatHistory = messages
+        .filter(m => (m.role === 'user' || m.role === 'assistant') && m.id !== assistantMsgId && m.id !== userMsgId)
+        .slice(-6)
+        .map(m => {
+          let text = '';
+          if (typeof m.content === 'string') {
+            text = m.content;
+          } else if (m.rawText) {
+            text = m.rawText;
+          }
+          return { role: m.role, content: text };
+        })
+        .filter(m => m.content && m.content.trim().length > 0);
 
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: fullPrompt, userMessage: userText, previousContext }),
+        body: JSON.stringify({ 
+          prompt: fullPrompt, 
+          userMessage: userText, 
+          previousContext,
+          chatHistory: recentChatHistory 
+        }),
       });
 
       if (!res.ok) {
@@ -466,6 +488,7 @@ export function ChatDashboard() {
                           <RichItineraryCards data={data} />
                         </div>
                       ),
+                      rawText: finalSummaryText,
                       data: data, // attach data so follow-ups can read previousContext
                       streamingText: undefined,
                       isStreaming: false,
@@ -498,6 +521,7 @@ export function ChatDashboard() {
               ? {
                   ...m,
                   content: <FormattedMessageContent text={finalText || "Sorry, I'm having trouble answering right now. Could you try again?"} />,
+                  rawText: finalText,
                   streamingText: undefined,
                   isStreaming: false,
                 }

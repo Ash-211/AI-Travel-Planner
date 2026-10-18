@@ -3,6 +3,7 @@ import { auth } from "@clerk/nextjs/server"
 import { saveSearch, updateSearchResult } from "@/lib/db/queries"
 import { runTripPlanningOrchestrator } from "@/lib/agents/orchestrator"
 import { assembleItinerary } from "@/lib/pipeline/assemble"
+import { distillItineraryContext } from "@/lib/utils/context-distiller"
 
 /**
  * Classify whether a user message is a new trip planning request
@@ -42,6 +43,7 @@ async function classifyIntent(
   // ─── LLM CLASSIFIER (for ambiguous cases) ───
   const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-2.0-flash"]
   const keys = [process.env.GEMINI_API_KEY, process.env.GEMINI_API_KEY_FALLBACK].filter(Boolean) as string[]
+  const pastDest = previousContext?.request?.destination?.city || previousContext?.destination?.city || "unknown"
 
   for (const model of GEMINI_MODELS) {
     for (const key of keys) {
@@ -50,7 +52,7 @@ async function classifyIntent(
         const response = await ai.models.generateContent({
           model,
           contents: `You are an intent classifier. The user is in a travel planning chat.
-They previously planned a trip to: ${previousContext.destination?.city || "unknown"}.
+They previously planned a trip to: ${pastDest}.
 
 Their new message is: "${userMessage}"
 
@@ -89,7 +91,7 @@ Reply with ONLY "new_trip" or "follow_up". Nothing else.`,
         body: JSON.stringify({
           model: "openrouter/auto",
           messages: [
-            { role: "system", content: "You are an intent classifier. The user is in a travel planning chat. They previously planned a trip to: " + (previousContext?.destination?.city || "unknown") + ".\nClassify their new message as EXACTLY one of:\n- 'new_trip'\n- 'follow_up'\nReply with ONLY 'new_trip' or 'follow_up'." },
+            { role: "system", content: "You are an intent classifier. The user is in a travel planning chat. They previously planned a trip to: " + pastDest + ".\nClassify their new message as EXACTLY one of:\n- 'new_trip'\n- 'follow_up'\nReply with ONLY 'new_trip' or 'follow_up'." },
             { role: "user", content: userMessage }
           ]
         })
@@ -107,28 +109,44 @@ Reply with ONLY "new_trip" or "follow_up". Nothing else.`,
 }
 
 /**
- * Handle a conversational follow-up question using the existing trip context.
+ * Handle a conversational follow-up question using the distilled trip context and recent chat history.
  */
 async function handleFollowUp(
   userMessage: string,
   previousContext: any,
+  chatHistory: { role: string; content: string }[] | undefined,
   controller: ReadableStreamDefaultController,
   encoder: TextEncoder
 ) {
-  const dest = previousContext.destination?.city || "the destination"
+  const distilled = distillItineraryContext(previousContext)
+  const dest = distilled.destination
+
+  // Format recent chat turns (sliding window of last 6 messages)
+  let conversationBlock = ""
+  if (Array.isArray(chatHistory) && chatHistory.length > 0) {
+    const recent = chatHistory
+      .slice(-6)
+      .map((m) => `${m.role === "user" ? "User" : "Miles"}: ${m.content.trim()}`)
+      .filter((line) => line.length > 6)
+      .join("\n")
+    if (recent) {
+      conversationBlock = `\n\n=== RECENT CONVERSATION HISTORY ===\n${recent}\n====================================\n`
+    }
+  }
 
   const systemPrompt = `You are Miles, a friendly and knowledgeable AI travel assistant.
-The user has already planned a trip to ${dest}. Here are the trip details:
-- Destination: ${dest}
-- Origin: ${previousContext.origin?.city || "not specified"}
-- Dates: ${previousContext.departureDate || "not specified"} to ${previousContext.returnDate || "not specified"}
-- Budget: ${previousContext.totalBudget?.currency || "USD"} ${previousContext.totalBudget?.amount || "not specified"}
-- Travelers: ${previousContext.travelers?.adults || 1} adults, ${previousContext.travelers?.children || 0} children
+The user is planning a trip to ${dest}.
 
-The user is now asking a follow-up question about this trip. Answer their question naturally and helpfully.
-Be conversational, specific to ${dest}, and enthusiastic. Keep your response concise (2-3 paragraphs max).
-Use formatting like bold (**bold**) for key highlights and clean bullet points where appropriate.
-Do NOT re-plan the entire trip. Just answer their specific question.`
+=== CURRENT TRIP PLAN & SOURCED RECOMMENDATIONS ===
+${distilled.manifestMarkdown}
+===================================================
+${conversationBlock}
+The user is asking a follow-up question or request about this trip.
+Guidelines:
+1. Ground your answer in the specific hotels, restaurants, venues, and day plan listed above whenever relevant. For example, if the user asks "which of these are pure veg?" or "what restaurant should I visit?", inspect the places in the recommendations above first, indicate whether they offer vegetarian/vegan options, and then mention additional well-known spots in ${dest} if needed.
+2. Be conversational, enthusiastic, and concise (2-3 short paragraphs max).
+3. Use clean Markdown formatting: **bold** key places and use clean bullet points for lists.
+4. Do NOT re-plan the entire trip or output JSON card markers like __DATA__. Just answer their specific question naturally.`
 
   const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-2.0-flash"]
   const keys = [process.env.GEMINI_API_KEY, process.env.GEMINI_API_KEY_FALLBACK].filter(Boolean) as string[]
@@ -198,7 +216,7 @@ Do NOT re-plan the entire trip. Just answer their specific question.`
 export async function POST(request: Request) {
   try {
     const body = await request.json()
-    const { prompt, userMessage, previousContext } = body
+    const { prompt, userMessage, previousContext, chatHistory } = body
 
     if (!prompt || typeof prompt !== "string") {
       return new Response(
@@ -218,7 +236,7 @@ export async function POST(request: Request) {
         
         // ─── FOLLOW-UP PATH ───
         if (intentType === "follow_up" && previousContext) {
-          await handleFollowUp(userMessage || prompt, previousContext, controller, encoder)
+          await handleFollowUp(userMessage || prompt, previousContext, chatHistory, controller, encoder)
           controller.close()
           return
         }

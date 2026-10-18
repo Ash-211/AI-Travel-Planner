@@ -33,15 +33,20 @@ export const itineraryAgent: Agent = {
       
       // Calculate trip duration (default to 3 days if not specified)
       let numDays = 3
-      if (req.returnDate) {
+      if (req.returnDate && req.departureDate) {
          const start = new Date(req.departureDate)
          const end = new Date(req.returnDate)
          const diffTime = Math.abs(end.getTime() - start.getTime())
          numDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1
+      } else {
+         const promptMatch = (ctx.userPrompt || "").match(/(\d+)\s*(?:days?|nights?)/i)
+         if (promptMatch) {
+            numDays = parseInt(promptMatch[1], 10)
+         }
       }
       
-      // Cap at 5 days to avoid massive generation times/token limits for now
-      numDays = Math.min(numDays, 5)
+      // Allow multi-day trips up to 14 days
+      numDays = Math.min(Math.max(numDays, 1), 14)
 
       // Prepare context for the LLM
       const venueContext = ctx.venues.map(v => 

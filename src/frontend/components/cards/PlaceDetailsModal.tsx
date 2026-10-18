@@ -207,10 +207,13 @@ export function PlaceDetailsModal() {
                       <span className="text-2xl font-bold text-white">Free</span>
                       <span className="text-white/60 text-sm ml-1">public entry</span>
                     </div>
-                    {data.openingHours && data.openingHours.length > 0 && (
+                    {data.openingHours && (
                       <div className="bg-white/5 p-3 rounded-lg mb-4 text-sm text-white/80">
                         <div className="font-semibold text-white flex items-center gap-1.5 mb-2"><Clock size={14} /> Hours</div>
-                        {data.openingHours.map((h: string, i: number) => <div key={i} className="mb-1 last:mb-0">{h}</div>)}
+                        {Array.isArray(data.openingHours) 
+                          ? data.openingHours.map((h: string, i: number) => <div key={i} className="mb-1 last:mb-0">{h}</div>)
+                          : <div className="mb-1">{String(data.openingHours)}</div>
+                        }
                       </div>
                     )}
                   </>
