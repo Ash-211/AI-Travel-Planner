@@ -41,14 +41,12 @@ export function PlaceDetailsModal() {
   const isHotel = selectedPlace.type === 'hotel';
   const data = selectedPlace.data as any;
 
-  // Generate 4 mock images for the gallery based on the place name
-  const cleanName = data.name.split(' ')[0].replace(/[^a-zA-Z]/g, '') || 'travel';
-  // Dynamic gallery with fallbacks using curated aesthetic travel photography
+  // Dynamic gallery — the API now returns hotel-specific images for hotels, scenic images for venues
   const fallbackAestheticLandmark = 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=800&q=80';
   const fallbackAestheticHotel = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80';
 
   let gallery = details?.images && details.images.length >= 4 
-    ? details.images 
+    ? details.images.slice(0, 6)
     : [
         data.thumbnailUrl || (isHotel ? fallbackAestheticHotel : fallbackAestheticLandmark),
         isHotel ? 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=800&q=80' : 'https://images.unsplash.com/photo-1552832230-c0197dd311b5?auto=format&fit=crop&w=800&q=80',
@@ -209,10 +207,13 @@ export function PlaceDetailsModal() {
                       <span className="text-2xl font-bold text-white">Free</span>
                       <span className="text-white/60 text-sm ml-1">public entry</span>
                     </div>
-                    {data.openingHours && data.openingHours.length > 0 && (
+                    {data.openingHours && (
                       <div className="bg-white/5 p-3 rounded-lg mb-4 text-sm text-white/80">
                         <div className="font-semibold text-white flex items-center gap-1.5 mb-2"><Clock size={14} /> Hours</div>
-                        {data.openingHours.map((h: string, i: number) => <div key={i} className="mb-1 last:mb-0">{h}</div>)}
+                        {Array.isArray(data.openingHours) 
+                          ? data.openingHours.map((h: string, i: number) => <div key={i} className="mb-1 last:mb-0">{h}</div>)
+                          : <div className="mb-1">{String(data.openingHours)}</div>
+                        }
                       </div>
                     )}
                   </>
